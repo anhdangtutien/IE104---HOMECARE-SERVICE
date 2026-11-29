@@ -266,8 +266,6 @@ Mỗi người **chỉ sửa file của mình**, vì vậy khi commit sẽ khôn
 | **TV4** | 24521842 | Phạm Minh Trí | Đăng ký, Đặt lịch, Thanh toán | `dang-ky-khach-hang.html`, `dang-ky-bac-si.html`, `dat-lich.html`, `thanh-toan.html`; `css/dang-ky.css`, `css/dat-lich.css`, `css/thanh-toan.css`; `js/dang-ky.js`, `js/dat-lich.js`, `js/thanh-toan.js` | Form 2 cột bằng Grid, `:has()`; JS kiểm tra email/SĐT bằng regex, sự kiện `blur` / `change`, kéo thả file; `<details>` (danh sách triệu chứng), `Date` (chọn ngày, khung giờ), tính tiền và mã giảm giá, `localStorage` (đơn tạm), `fetch` + `async/await` gọi API, `escapeHTML`, `@keyframes` |
 | **TV5** | 24521848 | Lê Nguyễn Minh Triết | Đặt khám, Dịch vụ | `dat-kham.html`, `dich-vu.html`; `css/dat-kham.css`, `css/dich-vu.css`; `js/dat-kham.js`, `js/dich-vu.js` | Grid + cột `sticky`, `:has()`; JS mảng object, template string, tìm kiếm không dấu, sắp xếp, phân trang, `URLSearchParams`; chọn xét nghiệm bằng ô tích, tự tính số lượng và tổng tiền |
 
-> **Lưu ý:** `js/du-lieu.js` (dữ liệu bác sĩ + hàm dùng chung) thuộc **TV2** nhưng được cả trang của TV2 (`chi-tiet-bac-si`, `ho-so`) lẫn trang của TV4 (`dat-lich`, `thanh-toan`) nạp. TV4 cần thêm hoặc sửa hàm trong file này thì nhờ **TV2**, đừng tự sửa.
-
 ---
 
 ## 7. Phần dùng chung (TV1) – quy ước cho cả nhóm
