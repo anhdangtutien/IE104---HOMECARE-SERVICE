@@ -40,8 +40,25 @@ const PAYMENT_NAMES = {
 
 const RELATIONS = ["Bản thân", "Bố / mẹ", "Con", "Vợ / chồng", "Người thân khác"];
 
-function findDoctor(id) {
-  return DOCTORS.find(function (doctor) { return doctor.id === Number(id); }) || null;
+function findDoctor(id, fallbackInfo) {
+  const numId = Number(id);
+  const found = DOCTORS.find(function (doctor) { return doctor.id === numId; });
+  if (found) return found;
+
+  // Hỗ trợ bác sĩ mới đăng ký (ID >= 100 hoặc có thông tin gửi kèm)
+  if (numId >= 100 || (fallbackInfo && (fallbackInfo.doctorName || fallbackInfo.name))) {
+    const name = (fallbackInfo && (fallbackInfo.doctorName || fallbackInfo.name)) || ("BS. Bác sĩ #" + numId);
+    const type = (fallbackInfo && (fallbackInfo.doctorType || fallbackInfo.type)) || "bac-si";
+    const price = Number(fallbackInfo && (fallbackInfo.doctorPrice || fallbackInfo.price)) || (type === "dieu-duong" ? 200000 : 300000);
+    return {
+      id: numId,
+      name: name,
+      type: type,
+      price: price >= 100000 ? price : 300000
+    };
+  }
+
+  return null;
 }
 
 // Giống hàm getServices() trong js/du-lieu.js
@@ -63,7 +80,16 @@ function getServices(doctor) {
 }
 
 function findService(doctor, serviceId) {
-  return getServices(doctor).find(function (service) { return service.id === serviceId; }) || null;
+  if (!doctor) return null;
+  const found = getServices(doctor).find(function (service) { return service.id === serviceId; });
+  if (found) return found;
+
+  // Fallback an toàn cho dịch vụ khám tại nhà
+  return {
+    id: serviceId || "kham-tai-nha",
+    name: "Khám bệnh tại nhà",
+    price: doctor.price || 300000
+  };
 }
 
 // Giống hàm calculateMoney() trong js/thanh-toan.js

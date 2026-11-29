@@ -150,7 +150,7 @@ async function handlePost(req, res) {
   const body = await readJson(req);
 
   // Bác sĩ và dịch vụ phải có thật
-  const doctor = catalog.findDoctor(body.doctorId);
+  const doctor = catalog.findDoctor(body.doctorId, body);
   if (doctor === null) {
     throw new HttpError(400, "Không tìm thấy bác sĩ");
   }

@@ -286,6 +286,9 @@ paymentForm.addEventListener("submit", async function (event) {
       method: "POST",
       body: {
         doctorId: pendingBooking.doctorId,
+        doctorName: payDoctor ? payDoctor.name : undefined,
+        doctorPrice: payDoctor ? payDoctor.price : undefined,
+        doctorType: payDoctor ? payDoctor.type : undefined,
         serviceId: pendingBooking.serviceId,
         date: pendingBooking.date,
         time: pendingBooking.time,
