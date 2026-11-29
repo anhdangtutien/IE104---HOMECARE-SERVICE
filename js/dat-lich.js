@@ -472,7 +472,15 @@ bookingForm.addEventListener("submit", function (event) {
    Ưu tiên: đơn tạm (khi bấm "Sửa" ở trang thanh toán) -> hồ sơ đã lưu -> để trống */
 function fillSavedData() {
   const pending = readStorage("homecare_pending", null);
-  const profile = readStorage("homecare_profile", null);
+  const bookingPhone = bookingUser ? (bookingUser.phone || bookingUser.username) : "";
+  const profileKey = bookingPhone ? "homecare_profile_" + bookingPhone : "homecare_profile";
+  let profile = readStorage(profileKey, null);
+  if (!profile || (profile.phone && profile.phone !== bookingPhone)) {
+    profile = readStorage("homecare_profile", null);
+    if (profile && profile.phone && profile.phone !== bookingPhone) {
+      profile = null;
+    }
+  }
 
   let source = null;
   if (pending !== null && pending.doctorId === bookingDoctor.id) {

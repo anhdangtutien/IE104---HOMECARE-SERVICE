@@ -219,15 +219,21 @@ function clearFieldErrors(form) {
 
 /* ---------- 4. DỮ LIỆU CỦA TỪNG VAI TRÒ ---------- */
 
-// Hồ sơ khách hàng. Chưa lưu lần nào -> tạo từ tài khoản đăng ký hoặc tên đăng nhập
+// Hồ sơ khách hàng. Phân biệt theo số điện thoại tài khoản đang đăng nhập
 function getProfile() {
-  const saved = readStorage("homecare_profile", null);
-  if (saved !== null && saved.name && saved.name !== "Khách hàng HomeCare") {
-    return saved;
+  const currentPhone = (currentUser && (currentUser.phone || currentUser.username)) || "";
+  const profileKey = currentPhone ? "homecare_profile_" + currentPhone : "homecare_profile";
+  let saved = readStorage(profileKey, null);
+
+  if (!saved) {
+    saved = readStorage("homecare_profile", null);
+    // Nếu hồ sơ cũ trong máy thuộc về số điện thoại khác -> tuyệt đối không dùng
+    if (saved && saved.phone && currentPhone && saved.phone !== currentPhone) {
+      saved = null;
+    }
   }
 
   // Tìm trong danh sách tài khoản đã đăng ký để lấy họ tên, email, ngày sinh, giới tính
-  const phone = currentUser.phone || currentUser.username;
   let accounts = [];
   try {
     accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || [];
@@ -235,12 +241,16 @@ function getProfile() {
     accounts = [];
   }
   const matched = accounts.find(function (acc) {
-    return acc.phone === phone || acc.phone === currentUser.username;
+    return acc.phone === currentPhone;
   });
 
-  const username = currentUser.username;
+  const username = (currentUser && currentUser.username) || currentPhone;
   const isPhone = /^\d{10,11}$/.test(username);
-  const name = (matched && matched.fullname) || currentUser.name || (saved && saved.name) || (isPhone ? "Khách hàng HomeCare" : username);
+  const name = (matched && matched.fullname) ||
+    (currentUser && currentUser.name && !currentUser.name.startsWith("0") ? currentUser.name : null) ||
+    (saved && saved.name && saved.name !== "Khách hàng HomeCare" ? saved.name : null) ||
+    (isPhone ? "Khách hàng " + username.slice(-4) : username);
+
   const email = (matched && matched.email) || (saved && saved.email) || "";
   const birthday = (matched && matched.birthday) || (saved && saved.birthday) || "";
   const gender = (matched && matched.gender) || (saved && saved.gender) || "";
@@ -249,7 +259,7 @@ function getProfile() {
 
   const profile = {
     name: name,
-    phone: isPhone ? username : (phone || ""),
+    phone: currentPhone,
     email: email,
     birthday: birthday,
     gender: gender,
@@ -257,6 +267,7 @@ function getProfile() {
     street: street
   };
 
+  writeStorage(profileKey, profile);
   writeStorage("homecare_profile", profile);
   return profile;
 }
@@ -688,7 +699,12 @@ profileForm.addEventListener("submit", function (event) {
     return;
   }
 
+  const currentPhone = (currentUser && (currentUser.phone || currentUser.username)) || "";
+  const profileKey = currentPhone ? "homecare_profile_" + currentPhone : "homecare_profile";
+  profile.phone = currentPhone;
+  writeStorage(profileKey, profile);
   writeStorage("homecare_profile", profile);
+  updateDisplayName(profile.name);
   renderSidebar();
   flashSuccess("profile-success");
 });
