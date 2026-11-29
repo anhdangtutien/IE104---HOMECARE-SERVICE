@@ -97,6 +97,18 @@
       </a>`;
   }
 
+  // Nút hành động nổi bật (CTA) ở menu: Bác sĩ -> "Lịch hẹn bệnh nhân", Khách hàng -> "Đặt lịch khám"
+  const isDoctorUser = loggedInUser !== null && loggedInUser.role === "bac-si";
+  const ctaButtonHTML = isDoctorUser
+    ? `
+      <a href="ho-so.html#lich-kham" class="btn btn-primary header-cta" title="Quản lý lịch hẹn của bệnh nhân">
+        <i class="fa-solid fa-stethoscope"></i> Lịch hẹn bệnh nhân
+      </a>`
+    : `
+      <a href="dat-kham.html" class="btn btn-primary header-cta">
+        <i class="fa-regular fa-calendar-check"></i> Đặt lịch khám
+      </a>`;
+
 
   /* ---------- 2. TẠO HTML ---------- */
 
@@ -170,9 +182,7 @@
 
         <nav class="main-nav" id="main-nav">
           <ul class="nav-list">${createMenuHTML()}</ul>
-          <a href="dat-kham.html" class="btn btn-primary header-cta">
-            <i class="fa-regular fa-calendar-check"></i> Đặt lịch khám
-          </a>
+          ${ctaButtonHTML}
         </nav>
 
       </div>
