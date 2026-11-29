@@ -237,7 +237,7 @@
 
       <div class="footer-bottom">
         <div class="container">
-          <p>© ${currentYear} HomeCare – Đồ án IE104, Nhóm 13, Trường ĐH Công nghệ Thông tin – ĐHQG TP.HCM</p>
+          <p>© ${currentYear} HomeCare – Đồ án IE104, Nhóm 12, Trường ĐH Công nghệ Thông tin – ĐHQG TP.HCM</p>
         </div>
       </div>
     </footer>`;
