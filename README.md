@@ -1,7 +1,7 @@
 # HomeCare – Website chăm sóc sức khỏe tại nhà
 
 > **Đồ án môn Internet và Công nghệ Web (IE104)**
-> Trường Đại học Công nghệ Thông tin – ĐHQG TP.HCM · **Nhóm 13**
+> Trường Đại học Công nghệ Thông tin – ĐHQG TP.HCM · **Nhóm 12**
 
 | | |
 |---|---|
@@ -413,4 +413,4 @@ Các phần làm với sự hỗ trợ của AI (theo góp ý của giảng viê
 
 ---
 
-<p align="center"><i>HomeCare – Đồ án môn Internet và Công nghệ Web (IE104) · Nhóm 13 · Trường ĐH Công nghệ Thông tin – ĐHQG TP.HCM</i></p>
+<p align="center"><i>HomeCare – Đồ án môn Internet và Công nghệ Web (IE104) · Nhóm 12 · Trường ĐH Công nghệ Thông tin – ĐHQG TP.HCM</i></p>
