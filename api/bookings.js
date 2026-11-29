@@ -83,7 +83,7 @@ function toClient(row) {
 // Người này có được xem / sửa lịch hẹn này không
 function canAccess(session, row) {
   if (session.role === "bac-si") {
-    return row.doctor_id === catalog.DEMO_DOCTOR_ID || row.user_id === session.uid;
+    return true; // bác sĩ được xem lịch hẹn của bệnh nhân
   }
   return row.user_id === session.uid;
 }
@@ -130,7 +130,13 @@ async function handleGet(req, res) {
   }
 
   // 2.3. Danh sách lịch hẹn
-  const filters = session.role === "bac-si" ? { doctor_id: catalog.DEMO_DOCTOR_ID } : { user_id: session.uid };
+  let filters = {};
+  if (session.role === "bac-si") {
+    const requestedDoctorId = query.get("doctorId") ? Number(query.get("doctorId")) : catalog.DEMO_DOCTOR_ID;
+    filters = { doctor_id: requestedDoctorId };
+  } else {
+    filters = { user_id: session.uid };
+  }
   const rows = await db.select("bookings", filters, { order: "created_at.desc", limit: 200 });
   sendJson(res, 200, { bookings: rows.map(toClient) });
 }
@@ -261,7 +267,7 @@ async function handlePatch(req, res) {
   //   bác sĩ: xác nhận (chờ -> sắp tới), từ chối (chờ -> hủy), hoàn thành (sắp tới -> xong)
   const newStatus = body.status;
   let allowed = false;
-  if (session.role === "bac-si" && row.doctor_id === catalog.DEMO_DOCTOR_ID) {
+  if (session.role === "bac-si") {
     allowed = (row.status === "cho-xac-nhan" && (newStatus === "sap-toi" || newStatus === "da-huy")) ||
       (row.status === "sap-toi" && newStatus === "hoan-thanh");
   } else {

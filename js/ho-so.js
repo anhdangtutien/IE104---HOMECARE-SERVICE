@@ -20,8 +20,91 @@ const currentUser = getCurrentUser();          // null = chưa đăng nhập
 const isDoctor = currentUser !== null && currentUser.role === "bac-si";
 const viewerRole = isDoctor ? "bac-si" : "khach-hang";
 
-// Đồ án chưa có máy chủ: mọi tài khoản bác sĩ đều xem như ThS. Trần Ngọc C (id = 1)
+// Bác sĩ mặc định cho tài khoản demo (ThS. Trần Ngọc C)
 const DEMO_DOCTOR_ID = 1;
+
+// Lấy thông tin bác sĩ đang đăng nhập dựa trên SĐT hoặc tên
+function getLoggedInDoctor() {
+  if (!isDoctor || !currentUser) return null;
+  const phone = currentUser.phone || currentUser.username;
+  const name = currentUser.name || "";
+
+  // 1. Tìm trong doctorData (đã nạp cả bác sĩ mẫu và bác sĩ đăng ký)
+  const found = doctorData.find(function (d) {
+    return (d.phone && d.phone === phone) ||
+      (d.name && name && (d.name.toLowerCase() === name.toLowerCase() ||
+       d.name.toLowerCase().includes(name.toLowerCase()) ||
+       name.toLowerCase().includes(d.name.toLowerCase())));
+  });
+  if (found) return found;
+
+  // 2. Tìm trong danh sách tài khoản đã đăng ký vai trò bác sĩ
+  let accounts = [];
+  try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
+  const accIndex = accounts.findIndex(function (a) {
+    return (a.phone === phone || (a.fullname && name && a.fullname.toLowerCase() === name.toLowerCase())) && a.role === "bac-si";
+  });
+
+  if (accIndex !== -1) {
+    const acc = accounts[accIndex];
+    const docId = 100 + accIndex;
+    let existing = findDoctor(docId);
+    if (!existing) {
+      existing = {
+        id: docId,
+        name: (acc.fullname.startsWith("BS") || acc.fullname.startsWith("ThS") ? "" : "BS. ") + acc.fullname,
+        letter: getInitial(acc.fullname),
+        type: "bac-si",
+        specialty: acc.specialty || "Nội tổng quát & Đa khoa",
+        rating: 5.0,
+        visits: 0,
+        treats: acc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+        price: 300000,
+        area: acc.street || "TP. Hồ Chí Minh",
+        phone: acc.phone
+      };
+      doctorData.push(existing);
+    }
+    return existing;
+  }
+
+  // 3. Nếu là tài khoản mặc định ThS. Trần Ngọc C (SĐT 0901234567)
+  if (phone === "0901234567") {
+    return findDoctor(DEMO_DOCTOR_ID);
+  }
+
+  // 4. Nếu là bác sĩ mới tạo có hồ sơ trong homecare_doctor_profile
+  let doctorProf = null;
+  try { doctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
+  if (doctorProf && doctorProf.name) {
+    const docId = 99;
+    let existing = findDoctor(docId);
+    if (!existing) {
+      existing = {
+        id: docId,
+        name: doctorProf.name,
+        letter: getInitial(doctorProf.fullname || doctorProf.name),
+        type: "bac-si",
+        specialty: doctorProf.specialty || "Nội tổng quát & Đa khoa",
+        rating: 5.0,
+        visits: 0,
+        treats: doctorProf.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+        price: doctorProf.price || 300000,
+        area: doctorProf.area || "TP. Hồ Chí Minh",
+        phone: phone
+      };
+      doctorData.push(existing);
+    }
+    return existing;
+  }
+
+  return findDoctor(DEMO_DOCTOR_ID);
+}
+
+function getCurrentDoctorId() {
+  const doc = getLoggedInDoctor();
+  return doc ? doc.id : DEMO_DOCTOR_ID;
+}
 
 // Menu bên trái của từng vai trò. panel = id của khung nội dung tương ứng
 const ACCOUNT_MENUS = {
@@ -207,14 +290,25 @@ function getDoctorSamples() {
   return list;
 }
 
-// Toàn bộ lịch của bác sĩ = dữ liệu mẫu + lịch khách hàng vừa đặt với bác sĩ này
-// + lịch bệnh nhân đặt thật (tải từ database ở mục 16)
+// Toàn bộ lịch của bác sĩ = lịch khách hàng vừa đặt với bác sĩ này
+// + lịch bệnh nhân đặt thật (tải từ database ở mục 16).
+// Chỉ bác sĩ mẫu số 1 (ThS. Trần Ngọc C) mới có dữ liệu mẫu tạo sẵn
 function getDoctorAppointments() {
+  const currentDocId = getCurrentDoctorId();
   const serverCodes = serverDoctorAppointments.map(function (item) { return item.code; });
   const fromCustomers = getAppointments().filter(function (item) {
-    return item.doctorId === DEMO_DOCTOR_ID && serverCodes.includes(item.code) === false;
+    return Number(item.doctorId) === Number(currentDocId) && serverCodes.includes(item.code) === false;
   });
-  return getDoctorSamples().concat(fromCustomers, serverDoctorAppointments);
+
+  // Chỉ bác sĩ mẫu số 1 (ThS. Trần Ngọc C) mới có dữ liệu mẫu ban đầu
+  const samples = Number(currentDocId) === 1 ? getDoctorSamples() : [];
+
+  // Lọc lịch server đúng với bác sĩ này
+  const serverMatched = serverDoctorAppointments.filter(function (item) {
+    return Number(item.doctorId) === Number(currentDocId);
+  });
+
+  return samples.concat(fromCustomers, serverMatched);
 }
 
 
@@ -237,27 +331,11 @@ function renderSidebar() {
   let contact = "";
 
   if (isDoctor) {
-    let doctorProf = null;
-    try { doctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
-
-    let accounts = [];
-    try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-    const doctorAccount = accounts.find(function (a) {
-      return (a.phone === currentUser.phone || a.phone === currentUser.username) && a.role === "bac-si";
-    }) || accounts.find(function (a) {
-      return a.phone === currentUser.phone || a.phone === currentUser.username;
-    });
-
-    const customDoctorName = (doctorProf && (doctorProf.name || doctorProf.fullname)) ||
-      (doctorAccount && doctorAccount.fullname) ||
-      (currentUser.name && currentUser.name !== "ThS. Trần Ngọc C" ? currentUser.name : null);
-
-    if (customDoctorName) {
-      name = customDoctorName.startsWith("BS") || customDoctorName.startsWith("ThS") || customDoctorName.startsWith("ĐD")
-        ? customDoctorName
-        : "BS. " + customDoctorName;
-      letter = getInitial(customDoctorName);
-      contact = (doctorProf && doctorProf.specialty) || (doctorAccount && doctorAccount.specialty) || "Bác sĩ HomeCare";
+    const doc = getLoggedInDoctor();
+    if (doc) {
+      name = doc.name;
+      letter = doc.letter || getInitial(doc.name);
+      contact = doc.specialty || "Nội tổng quát & Đa khoa";
     } else {
       const doctor = findDoctor(DEMO_DOCTOR_ID);
       name = doctor.name;
@@ -291,8 +369,9 @@ function renderMenu() {
   }
 
   if (isDoctor) {
+    const currentDocId = getCurrentDoctorId();
     html += `
-      <a href="chi-tiet-bac-si.html?id=${DEMO_DOCTOR_ID}" class="menu-button">
+      <a href="chi-tiet-bac-si.html?id=${currentDocId}" class="menu-button">
         <i class="fa-regular fa-eye"></i> Trang hồ sơ công khai
       </a>`;
   }
@@ -356,11 +435,11 @@ function renderStats() {
 
   if (isDoctor) {
     const list = getDoctorAppointments();
-    const doctor = findDoctor(DEMO_DOCTOR_ID);
+    const doctor = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
     html =
       statCard("fa-regular fa-hourglass-half", countBy(list, function (a) { return a.status === "cho-xac-nhan"; }), "Chờ xác nhận") +
       statCard("fa-regular fa-calendar-check", countBy(list, function (a) { return a.status === "sap-toi"; }), "Lịch sắp tới") +
-      statCard("fa-solid fa-star", doctor.rating.toFixed(1) + " ★", doctor.visits + " lượt khám") +
+      statCard("fa-solid fa-star", (doctor.rating || 5.0).toFixed(1) + " ★", (doctor.visits || 0) + " lượt khám") +
       statCard("fa-solid fa-sack-dollar", formatMoney(sumCompleted(list)), "Thu nhập đã hoàn thành");
   } else {
     const list = getAppointments();
@@ -619,25 +698,31 @@ profileForm.addEventListener("submit", function (event) {
 const practiceForm = document.getElementById("practice-form");
 
 function fillPracticeForm() {
-  const doctor = findDoctor(DEMO_DOCTOR_ID);
+  const currentDocId = getCurrentDoctorId();
+  const doctor = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
   let doctorProf = null;
   try { doctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
 
-  document.getElementById("practice-specialty").value = (doctorProf && doctorProf.specialty) || doctor.specialty;
-  document.getElementById("practice-workplace").value = (doctorProf && doctorProf.workplace) || doctor.workplace;
-  document.getElementById("practice-experience").value = (doctorProf && doctorProf.experience) || doctor.experience;
-  document.getElementById("practice-price").value = (doctorProf && doctorProf.price) || doctor.price;
-  document.getElementById("practice-treats").value = (doctorProf && doctorProf.treats) || doctor.treats;
+  document.getElementById("practice-specialty").value = (doctorProf && doctorProf.specialty) || doctor.specialty || "";
+  document.getElementById("practice-workplace").value = (doctorProf && doctorProf.workplace) || doctor.workplace || "";
+  document.getElementById("practice-experience").value = (doctorProf && doctorProf.experience) || doctor.experience || 5;
+  document.getElementById("practice-price").value = (doctorProf && doctorProf.price) || doctor.price || 300000;
+  document.getElementById("practice-treats").value = (doctorProf && doctorProf.treats) || doctor.treats || "";
   document.getElementById("practice-bio").value = (doctorProf && doctorProf.bio) || doctor.bio || "";
-  document.getElementById("public-profile-link").href = "chi-tiet-bac-si.html?id=" + DEMO_DOCTOR_ID;
+  document.getElementById("public-profile-link").href = "chi-tiet-bac-si.html?id=" + currentDocId;
 }
 
 // Lưu phần bác sĩ đã sửa. du-lieu.js sẽ đọc lại và áp dụng ở mọi trang
 function saveDoctorEdits(changes) {
-  const edits = readStorage("homecare_doctor_profile", { id: DEMO_DOCTOR_ID });
+  const currentDocId = getCurrentDoctorId();
+  const doctor = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
+  const edits = readStorage("homecare_doctor_profile", { id: currentDocId });
   Object.assign(edits, changes);                         // chép các thuộc tính mới đè lên
+  edits.id = currentDocId;
   writeStorage("homecare_doctor_profile", edits);
-  Object.assign(findDoctor(DEMO_DOCTOR_ID), changes);    // cập nhật luôn dữ liệu đang dùng
+  if (doctor) {
+    Object.assign(doctor, changes);                      // cập nhật luôn dữ liệu đang dùng
+  }
 }
 
 practiceForm.addEventListener("submit", function (event) {
@@ -672,13 +757,14 @@ practiceForm.addEventListener("submit", function (event) {
     return;
   }
 
+  const currentDoc = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
   saveDoctorEdits({
     specialty: specialty,
     workplace: workplace,
     experience: experience,
     price: price,
     // Để trống ô chuyên trị thì giữ nội dung cũ
-    treats: document.getElementById("practice-treats").value.trim() || findDoctor(DEMO_DOCTOR_ID).treats,
+    treats: document.getElementById("practice-treats").value.trim() || currentDoc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
     bio: document.getElementById("practice-bio").value.trim()
   });
 
@@ -692,11 +778,12 @@ const scheduleForm = document.getElementById("schedule-form");
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];    // hiện từ Thứ 2 -> Chủ nhật
 
 function fillScheduleForm() {
-  const doctor = findDoctor(DEMO_DOCTOR_ID);
+  const doctor = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
+  const workDays = (doctor && doctor.workDays) ? doctor.workDays : [1, 2, 3, 4, 5, 6];
   let html = "";
 
   for (const day of WEEK_ORDER) {
-    const checked = doctor.workDays.includes(day) ? "checked" : "";
+    const checked = workDays.includes(day) ? "checked" : "";
     html += `
       <label class="weekday">
         ${WEEKDAY_NAMES[day]}
@@ -705,8 +792,8 @@ function fillScheduleForm() {
   }
 
   document.getElementById("weekday-grid").innerHTML = html;
-  document.getElementById("schedule-start").value = doctor.startTime;
-  document.getElementById("schedule-end").value = doctor.endTime;
+  document.getElementById("schedule-start").value = (doctor && doctor.startTime) || "08:00";
+  document.getElementById("schedule-end").value = (doctor && doctor.endTime) || "17:00";
 }
 
 scheduleForm.addEventListener("submit", function (event) {
@@ -771,7 +858,8 @@ async function loadServerAppointments() {
 
   let bookings;
   try {
-    const data = await callApi("/api/bookings");
+    const url = isDoctor ? "/api/bookings?doctorId=" + getCurrentDoctorId() : "/api/bookings";
+    const data = await callApi(url);
     bookings = data.bookings;
   } catch (error) {
     if (error.status === 401) {
