@@ -93,9 +93,25 @@ async function verifyOtp(req, res) {
     throw new HttpError(400, left > 0 ? "Mã OTP không đúng (còn " + left + " lần thử)" : "Mã OTP không đúng, vui lòng gửi lại mã mới");
   }
 
-  // Đúng mã: đánh dấu đã dùng, tạo tài khoản nếu là lần đầu (upsert theo số điện thoại)
+  // Đúng mã: đánh dấu đã dùng
   await db.update("otp_codes", { id: otp.id }, { used: true });
-  const user = await db.upsert("users", { phone: phone, role: role, last_login_at: new Date().toISOString() }, "phone");
+
+  // Kiểm tra tài khoản đã tồn tại chưa: nếu đã có thì kiểm tra vai trò khớp
+  const existingUsers = await db.select("users", { phone: phone }, { limit: 1 });
+  let user;
+  if (existingUsers.length > 0) {
+    user = existingUsers[0];
+    if (user.role && user.role !== role && user.role !== "ca-hai") {
+      const registeredVN = user.role === "bac-si" ? "Bác sĩ" : "Khách hàng";
+      const selectedVN = role === "bac-si" ? "Bác sĩ" : "Khách hàng";
+      throw new HttpError(400, "Số điện thoại này chỉ mới đăng ký tài khoản " + registeredVN + ", chưa đăng ký tài khoản " + selectedVN + ".");
+    }
+    const updated = await db.update("users", { id: user.id }, { last_login_at: new Date().toISOString() });
+    user = updated[0] || user;
+  } else {
+    // Tài khoản mới đăng nhập lần đầu qua OTP
+    user = await db.insert("users", { phone: phone, role: role, last_login_at: new Date().toISOString() });
+  }
 
   auth.setSessionCookie(req, res, auth.createSessionToken(user));
   sendJson(res, 200, { user: publicUser(user) });
@@ -115,14 +131,21 @@ async function register(req, res) {
     throw new HttpError(400, "Mật khẩu phải có ít nhất 6 ký tự");
   }
 
+  // Không cho phép đăng ký lại nếu số điện thoại đã tồn tại trên hệ thống
+  const existing = await db.select("users", { phone: phone }, { limit: 1 });
+  if (existing.length > 0) {
+    const regRole = existing[0].role === "bac-si" ? "Bác sĩ" : "Khách hàng";
+    throw new HttpError(400, "Số điện thoại này đã được đăng ký tài khoản (" + regRole + "). Vui lòng đăng nhập hoặc sử dụng số khác.");
+  }
+
   const password_hash = auth.hashPassword(password);
-  const user = await db.upsert("users", {
+  const user = await db.insert("users", {
     phone: phone,
     name: name,
     role: role,
     password_hash: password_hash,
     last_login_at: new Date().toISOString()
-  }, "phone");
+  });
 
   auth.setSessionCookie(req, res, auth.createSessionToken(user));
   sendJson(res, 200, { ok: true, user: publicUser(user) });

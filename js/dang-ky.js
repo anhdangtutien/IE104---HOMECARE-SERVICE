@@ -81,6 +81,17 @@ function checkEmail() {
     return false;
   }
 
+  // Kiểm tra email đã có người đăng ký chưa
+  let accounts = [];
+  try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
+  const emailExists = accounts.some(function (acc) {
+    return acc.email && acc.email.toLowerCase() === value.toLowerCase();
+  });
+  if (emailExists) {
+    showError(emailInput, "email-error", "Email này đã được sử dụng. Vui lòng đăng nhập.");
+    return false;
+  }
+
   clearError(emailInput, "email-error");
   return true;
 }
@@ -95,6 +106,18 @@ function checkPhone() {
 
   if (phonePattern.test(value) === false) {
     showError(phoneInput, "phone-error", "Số điện thoại phải có 10 chữ số");
+    return false;
+  }
+
+  // Kiểm tra số điện thoại đã tồn tại trên hệ thống chưa
+  let accounts = [];
+  try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
+  const phoneFound = accounts.find(function (acc) {
+    return acc.phone === value;
+  });
+  if (phoneFound) {
+    const roleName = phoneFound.role === "bac-si" ? "Bác sĩ" : "Khách hàng";
+    showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản (" + roleName + "). Vui lòng đăng nhập.");
     return false;
   }
 
@@ -366,7 +389,11 @@ registerForm.addEventListener("submit", async function (event) {
       });
     }
   } catch (error) {
-    console.warn("Lưu lên máy chủ:", error);
+    submitButton.disabled = false;
+    submitButton.textContent = originalText;
+    showError(phoneInput, "phone-error", error.message || "Số điện thoại này đã được đăng ký tài khoản.");
+    phoneInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
   }
 
   // 2. Lưu dự phòng vào localStorage
@@ -375,6 +402,17 @@ registerForm.addEventListener("submit", async function (event) {
     accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || [];
   } catch (e) {
     accounts = [];
+  }
+
+  const phoneExisted = accounts.some(function (acc) {
+    return acc.phone === phone;
+  });
+  if (phoneExisted) {
+    submitButton.disabled = false;
+    submitButton.textContent = originalText;
+    showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản. Vui lòng đăng nhập.");
+    phoneInput.scrollIntoView({ behavior: "smooth", block: "center" });
+    return;
   }
 
   const certBoxes = document.querySelectorAll('input[name="certificate"]:checked');
@@ -395,15 +433,7 @@ registerForm.addEventListener("submit", async function (event) {
     registeredAt: new Date().toISOString()
   };
 
-  const existingIndex = accounts.findIndex(function (acc) {
-    return (acc.phone === phone || (acc.email && acc.email.toLowerCase() === email.toLowerCase())) && acc.role === role;
-  });
-
-  if (existingIndex !== -1) {
-    accounts[existingIndex] = newAccount;
-  } else {
-    accounts.push(newAccount);
-  }
+  accounts.push(newAccount);
 
   try {
     localStorage.setItem("homecare_accounts", JSON.stringify(accounts));
