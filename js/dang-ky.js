@@ -24,6 +24,8 @@ const termsCheckbox = document.getElementById("terms");
 
 // Ô này CHỈ có ở trang bác sĩ. Ở trang khách hàng sẽ là null (không tìm thấy)
 const certificateGroup = document.getElementById("certificate-group");
+const registerRole = certificateGroup !== null ? "bac-si" : "khach-hang";
+const registerRoleLabel = registerRole === "bac-si" ? "Bác sĩ" : "Khách hàng";
 
 // Phần tải file
 const uploadBox = document.getElementById("upload-box");
@@ -81,14 +83,14 @@ function checkEmail() {
     return false;
   }
 
-  // Kiểm tra email đã có người đăng ký chưa
+  // Chỉ kiểm tra trùng email trong CÙNG vai trò (1 email vẫn đăng ký được cả Khách hàng lẫn Bác sĩ)
   let accounts = [];
   try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
   const emailExists = accounts.some(function (acc) {
-    return acc.email && acc.email.toLowerCase() === value.toLowerCase();
+    return acc.role === registerRole && acc.email && acc.email.toLowerCase() === value.toLowerCase();
   });
   if (emailExists) {
-    showError(emailInput, "email-error", "Email này đã được sử dụng. Vui lòng đăng nhập.");
+    showError(emailInput, "email-error", "Email này đã được đăng ký tài khoản " + registerRoleLabel + ". Vui lòng đăng nhập.");
     return false;
   }
 
@@ -109,15 +111,14 @@ function checkPhone() {
     return false;
   }
 
-  // Kiểm tra số điện thoại đã tồn tại trên hệ thống chưa
+  // Chỉ kiểm tra trùng số điện thoại trong CÙNG vai trò
   let accounts = [];
   try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
   const phoneFound = accounts.find(function (acc) {
-    return acc.phone === value;
+    return acc.role === registerRole && acc.phone === value;
   });
   if (phoneFound) {
-    const roleName = phoneFound.role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-    showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản (" + roleName + "). Vui lòng đăng nhập.");
+    showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản " + registerRoleLabel + ". Vui lòng đăng nhập.");
     return false;
   }
 
@@ -405,12 +406,12 @@ registerForm.addEventListener("submit", async function (event) {
   }
 
   const phoneExisted = accounts.some(function (acc) {
-    return acc.phone === phone;
+    return acc.phone === phone && acc.role === role;
   });
   if (phoneExisted) {
     submitButton.disabled = false;
     submitButton.textContent = originalText;
-    showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản. Vui lòng đăng nhập.");
+    showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản " + registerRoleLabel + ". Vui lòng đăng nhập.");
     phoneInput.scrollIntoView({ behavior: "smooth", block: "center" });
     return;
   }
@@ -437,9 +438,9 @@ registerForm.addEventListener("submit", async function (event) {
 
   try {
     localStorage.setItem("homecare_accounts", JSON.stringify(accounts));
-    // Lưu thẳng vào hồ sơ cá nhân để khi mở trang ho-so.html có ngay thông tin
+    // Lưu thẳng vào hồ sơ cá nhân theo từng (vai trò + SĐT) để khi mở trang ho-so.html có ngay thông tin
     if (role === "khach-hang") {
-      localStorage.setItem("homecare_profile", JSON.stringify({
+      const custProf = {
         name: fullname,
         phone: phone,
         email: email,
@@ -447,9 +448,11 @@ registerForm.addEventListener("submit", async function (event) {
         gender: gender,
         ward: "",
         street: city
-      }));
+      };
+      localStorage.setItem("homecare_profile_" + phone, JSON.stringify(custProf));
+      localStorage.setItem("homecare_profile", JSON.stringify(custProf));
     } else if (role === "bac-si") {
-      localStorage.setItem("homecare_doctor_profile", JSON.stringify({
+      const docProf = {
         fullname: fullname,
         name: (fullname.startsWith("BS") || fullname.startsWith("ThS") || isNurse ? "" : "BS. ") + fullname,
         phone: phone,
@@ -460,7 +463,9 @@ registerForm.addEventListener("submit", async function (event) {
         price: 300000,
         treats: "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
         area: city || "TP. Hồ Chí Minh"
-      }));
+      };
+      localStorage.setItem("homecare_doctor_profile_" + phone, JSON.stringify(docProf));
+      localStorage.setItem("homecare_doctor_profile", JSON.stringify(docProf));
     }
   } catch (e) {
     // Trình duyệt ẩn danh
@@ -470,6 +475,6 @@ registerForm.addEventListener("submit", async function (event) {
   submitButton.textContent = originalText;
 
   alert("Đăng ký thành công! Chào mừng " + fullname + " đến với HomeCare. Chuyển sang trang đăng nhập...");
-  window.location.href = "dang-nhap.html?phone=" + encodeURIComponent(phone) + "&method=password";
+  window.location.href = "dang-nhap.html?phone=" + encodeURIComponent(phone) + "&method=password&role=" + encodeURIComponent(role);
 });
 

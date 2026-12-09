@@ -96,20 +96,21 @@ async function verifyOtp(req, res) {
   // Đúng mã: đánh dấu đã dùng
   await db.update("otp_codes", { id: otp.id }, { used: true });
 
-  // Kiểm tra tài khoản đã tồn tại chưa: nếu đã có thì kiểm tra vai trò khớp
-  const existingUsers = await db.select("users", { phone: phone }, { limit: 1 });
+  // Tìm tài khoản khớp cả SĐT lẫn vai trò đang chọn
+  const matchedUsers = await db.select("users", { phone: phone, role: role }, { limit: 1 });
   let user;
-  if (existingUsers.length > 0) {
-    user = existingUsers[0];
-    if (user.role && user.role !== role && user.role !== "ca-hai") {
-      const registeredVN = user.role === "bac-si" ? "Bác sĩ" : "Khách hàng";
+  if (matchedUsers.length > 0) {
+    const updated = await db.update("users", { id: matchedUsers[0].id }, { last_login_at: new Date().toISOString() });
+    user = updated[0] || matchedUsers[0];
+  } else {
+    // Nếu SĐT đã tồn tại nhưng chỉ mới ở vai trò kia -> báo lỗi rõ ràng, không tạo tự động
+    const otherUsers = await db.select("users", { phone: phone }, { limit: 1 });
+    if (otherUsers.length > 0) {
+      const registeredVN = otherUsers[0].role === "bac-si" ? "Bác sĩ" : "Khách hàng";
       const selectedVN = role === "bac-si" ? "Bác sĩ" : "Khách hàng";
       throw new HttpError(400, "Số điện thoại này chỉ mới đăng ký tài khoản " + registeredVN + ", chưa đăng ký tài khoản " + selectedVN + ".");
     }
-    const updated = await db.update("users", { id: user.id }, { last_login_at: new Date().toISOString() });
-    user = updated[0] || user;
-  } else {
-    // Tài khoản mới đăng nhập lần đầu qua OTP
+    // Tài khoản mới hoàn toàn: đăng nhập lần đầu qua OTP
     user = await db.insert("users", { phone: phone, role: role, last_login_at: new Date().toISOString() });
   }
 
@@ -131,21 +132,29 @@ async function register(req, res) {
     throw new HttpError(400, "Mật khẩu phải có ít nhất 6 ký tự");
   }
 
-  // Không cho phép đăng ký lại nếu số điện thoại đã tồn tại trên hệ thống
-  const existing = await db.select("users", { phone: phone }, { limit: 1 });
-  if (existing.length > 0) {
-    const regRole = existing[0].role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-    throw new HttpError(400, "Số điện thoại này đã được đăng ký tài khoản (" + regRole + "). Vui lòng đăng nhập hoặc sử dụng số khác.");
+  // Chỉ chặn trùng khi SĐT đã đăng ký trong CÙNG vai trò; khác vai trò vẫn cho phép đăng ký độc lập
+  const existingSameRole = await db.select("users", { phone: phone, role: role }, { limit: 1 });
+  if (existingSameRole.length > 0) {
+    const regRole = role === "bac-si" ? "Bác sĩ" : "Khách hàng";
+    throw new HttpError(400, "Số điện thoại này đã được đăng ký tài khoản " + regRole + ". Vui lòng đăng nhập.");
   }
 
   const password_hash = auth.hashPassword(password);
-  const user = await db.insert("users", {
-    phone: phone,
-    name: name,
-    role: role,
-    password_hash: password_hash,
-    last_login_at: new Date().toISOString()
-  });
+  let user;
+  try {
+    user = await db.insert("users", {
+      phone: phone,
+      name: name,
+      role: role,
+      password_hash: password_hash,
+      last_login_at: new Date().toISOString()
+    });
+  } catch (error) {
+    if (error instanceof db.ConflictError) {
+      throw new HttpError(409, "Cơ sở dữ liệu Supabase chưa mở ràng buộc UNIQUE (phone, role). Hãy chạy lệnh ALTER TABLE trong Supabase SQL Editor rồi thử lại.");
+    }
+    throw error;
+  }
 
   auth.setSessionCookie(req, res, auth.createSessionToken(user));
   sendJson(res, 200, { ok: true, user: publicUser(user) });
@@ -164,18 +173,17 @@ async function loginPassword(req, res) {
     throw new HttpError(400, "Vui lòng nhập mật khẩu");
   }
 
-  const found = await db.select("users", { phone: phone }, { limit: 1 });
+  const found = await db.select("users", { phone: phone, role: role }, { limit: 1 });
   const user = found[0];
 
   if (user === undefined) {
+    const anyWithPhone = await db.select("users", { phone: phone }, { limit: 1 });
+    if (anyWithPhone.length > 0) {
+      const registeredVN = anyWithPhone[0].role === "bac-si" ? "Bác sĩ" : "Khách hàng";
+      const selectedVN = role === "bac-si" ? "Bác sĩ" : "Khách hàng";
+      throw new HttpError(400, "Số điện thoại này chỉ mới đăng ký tài khoản " + registeredVN + ", chưa đăng ký tài khoản " + selectedVN + ".");
+    }
     throw new HttpError(400, "Số điện thoại này chưa được đăng ký trong hệ thống");
-  }
-
-  // Kiểm tra vai trò: chỉ cho phép đăng nhập nếu tài khoản đã đăng ký vai trò tương ứng
-  if (user.role && user.role !== role && user.role !== "ca-hai") {
-    const registeredVN = user.role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-    const selectedVN = role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-    throw new HttpError(400, "Số điện thoại này chỉ mới đăng ký tài khoản " + registeredVN + ", chưa đăng ký tài khoản " + selectedVN + ".");
   }
 
   if (!user.password_hash) {
@@ -186,13 +194,11 @@ async function loginPassword(req, res) {
     throw new HttpError(400, "Mật khẩu không chính xác");
   }
 
-  // Cập nhật vai trò và thời gian đăng nhập
+  // Cập nhật thời gian đăng nhập
   const updated = await db.update("users", { id: user.id }, {
-    role: role,
     last_login_at: new Date().toISOString()
   });
   const currentUser = updated[0] || user;
-  currentUser.role = role;
 
   auth.setSessionCookie(req, res, auth.createSessionToken(currentUser));
   sendJson(res, 200, { ok: true, user: publicUser(currentUser) });

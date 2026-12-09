@@ -190,7 +190,7 @@ loginForm.addEventListener("submit", async function (event) {
     if (selectedRole === "khach-hang") {
       let accounts = [];
       try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-      const acc = accounts.find(function (a) { return a.phone === serverUser.phone; });
+      const acc = accounts.find(function (a) { return a.phone === serverUser.phone && a.role === "khach-hang"; });
       const profileKey = "homecare_profile_" + serverUser.phone;
       let currentProf = {};
       try { currentProf = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch (e) {}
@@ -208,12 +208,13 @@ loginForm.addEventListener("submit", async function (event) {
     } else if (selectedRole === "bac-si") {
       let accounts = [];
       try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-      const acc = accounts.find(function (a) { return a.phone === serverUser.phone; });
+      const acc = accounts.find(function (a) { return a.phone === serverUser.phone && a.role === "bac-si"; });
+      const docKey = "homecare_doctor_profile_" + serverUser.phone;
       let currentDoc = {};
-      try { currentDoc = JSON.parse(localStorage.getItem("homecare_doctor_profile")) || {}; } catch (e) {}
+      try { currentDoc = JSON.parse(localStorage.getItem(docKey)) || {}; } catch (e) {}
       const isNurse = acc && Array.isArray(acc.certificates) && acc.certificates.includes("dieu-duong");
       const docFullName = serverUser.name || (acc ? acc.fullname : "") || currentDoc.fullname || "Bác sĩ HomeCare";
-      localStorage.setItem("homecare_doctor_profile", JSON.stringify({
+      const newDoc = {
         fullname: docFullName,
         name: (docFullName.startsWith("BS") || docFullName.startsWith("ThS") || isNurse ? "" : "BS. ") + docFullName,
         phone: serverUser.phone,
@@ -224,7 +225,9 @@ loginForm.addEventListener("submit", async function (event) {
         price: currentDoc.price || 300000,
         treats: currentDoc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
         area: (acc && acc.street) || currentDoc.area || "TP. Hồ Chí Minh"
-      }));
+      };
+      localStorage.setItem(docKey, JSON.stringify(newDoc));
+      localStorage.setItem("homecare_doctor_profile", JSON.stringify(newDoc));
     }
 
     alert("Đăng nhập thành công! Chào mừng " + (serverUser.name || serverUser.phone) + " (" + roleName + ").");
@@ -301,14 +304,16 @@ loginForm.addEventListener("submit", async function (event) {
     localStorage.setItem(profileKey, JSON.stringify(newProf));
     localStorage.setItem("homecare_profile", JSON.stringify(newProf));
   } else if (selectedRole === "bac-si") {
+    const docPhone = matched.phone || username;
+    const docKey = "homecare_doctor_profile_" + docPhone;
     let currentDoc = {};
-    try { currentDoc = JSON.parse(localStorage.getItem("homecare_doctor_profile")) || {}; } catch (e) {}
+    try { currentDoc = JSON.parse(localStorage.getItem(docKey)) || {}; } catch (e) {}
     const isNurse = Array.isArray(matched.certificates) && matched.certificates.includes("dieu-duong");
     const docFullName = matched.fullname || currentDoc.fullname || "Minh Triết";
-    localStorage.setItem("homecare_doctor_profile", JSON.stringify({
+    const newDoc = {
       fullname: docFullName,
       name: (docFullName.startsWith("BS") || docFullName.startsWith("ThS") || isNurse ? "" : "BS. ") + docFullName,
-      phone: matched.phone || username,
+      phone: docPhone,
       email: matched.email || currentDoc.email || "",
       specialty: matched.specialty || currentDoc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
       workplace: currentDoc.workplace || "Bệnh viện Đa khoa HomeCare",
@@ -316,7 +321,9 @@ loginForm.addEventListener("submit", async function (event) {
       price: currentDoc.price || 300000,
       treats: currentDoc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
       area: matched.street || currentDoc.area || "TP. Hồ Chí Minh"
-    }));
+    };
+    localStorage.setItem(docKey, JSON.stringify(newDoc));
+    localStorage.setItem("homecare_doctor_profile", JSON.stringify(newDoc));
   }
 
   alert("Đăng nhập thành công! Chào mừng " + (matched.fullname || username) + " (" + roleName + ").");
@@ -452,31 +459,58 @@ async function verifyOtp() {
     });
 
     const otpPhone = result.user.phone;
-    const profileKey = "homecare_profile_" + otpPhone;
+    const otpRole = result.user.role;
     let accounts = [];
     try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-    const acc = accounts.find(function (a) { return a.phone === otpPhone; });
-    let currentProf = {};
-    try { currentProf = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch (e) {}
+    const acc = accounts.find(function (a) { return a.phone === otpPhone && a.role === otpRole; });
 
-    const customerName = result.user.name || (acc ? acc.fullname : "") || currentProf.name || "Khách hàng " + otpPhone.slice(-4);
-    const newProf = {
-      name: customerName,
-      phone: otpPhone,
-      email: (acc ? acc.email : "") || currentProf.email || "",
-      birthday: (acc ? acc.birthday : "") || currentProf.birthday || "",
-      gender: (acc ? acc.gender : "") || currentProf.gender || "",
-      ward: currentProf.ward || "",
-      street: (acc ? acc.street : "") || currentProf.street || ""
-    };
-    localStorage.setItem(profileKey, JSON.stringify(newProf));
-    localStorage.setItem("homecare_profile", JSON.stringify(newProf));
+    let displayName = result.user.name || (acc ? acc.fullname : "") || "";
+    if (otpRole === "bac-si") {
+      const docKey = "homecare_doctor_profile_" + otpPhone;
+      let currentDoc = {};
+      try { currentDoc = JSON.parse(localStorage.getItem(docKey)) || {}; } catch (e) {}
+      const isNurse = acc && Array.isArray(acc.certificates) && acc.certificates.includes("dieu-duong");
+      const docFullName = displayName || currentDoc.fullname || "Bác sĩ HomeCare";
+      const doctorDisplayName = (docFullName.startsWith("BS") || docFullName.startsWith("ThS") || isNurse ? "" : "BS. ") + docFullName;
+      const newDoc = {
+        fullname: docFullName,
+        name: doctorDisplayName,
+        phone: otpPhone,
+        email: (acc ? acc.email : "") || currentDoc.email || "",
+        specialty: (acc && acc.specialty) || currentDoc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
+        workplace: currentDoc.workplace || "Bệnh viện Đa khoa HomeCare",
+        experience: currentDoc.experience || 5,
+        price: currentDoc.price || 300000,
+        treats: currentDoc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+        area: (acc && acc.street) || currentDoc.area || "TP. Hồ Chí Minh"
+      };
+      localStorage.setItem(docKey, JSON.stringify(newDoc));
+      localStorage.setItem("homecare_doctor_profile", JSON.stringify(newDoc));
+      displayName = doctorDisplayName;
+    } else {
+      const profileKey = "homecare_profile_" + otpPhone;
+      let currentProf = {};
+      try { currentProf = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch (e) {}
+      const customerName = displayName || currentProf.name || "Khách hàng " + otpPhone.slice(-4);
+      const newProf = {
+        name: customerName,
+        phone: otpPhone,
+        email: (acc ? acc.email : "") || currentProf.email || "",
+        birthday: (acc ? acc.birthday : "") || currentProf.birthday || "",
+        gender: (acc ? acc.gender : "") || currentProf.gender || "",
+        ward: currentProf.ward || "",
+        street: (acc ? acc.street : "") || currentProf.street || ""
+      };
+      localStorage.setItem(profileKey, JSON.stringify(newProf));
+      localStorage.setItem("homecare_profile", JSON.stringify(newProf));
+      displayName = customerName;
+    }
 
     saveUser({
       username: otpPhone,
       phone: otpPhone,
-      role: result.user.role,
-      name: customerName,
+      role: otpRole,
+      name: displayName,
       verified: true            // đã xác thực số điện thoại -> được đặt lịch
     });
 
@@ -541,7 +575,15 @@ if (loginReasons[reason] !== undefined) {
 const queryParams = new URLSearchParams(window.location.search);
 const redirectPhone = queryParams.get("phone");
 const redirectMethod = queryParams.get("method");
+const redirectRole = queryParams.get("role");
 
+if (redirectRole === "bac-si" || redirectRole === "khach-hang") {
+  const roleRadio = document.querySelector(`input[name="role"][value="${redirectRole}"]`);
+  if (roleRadio !== null) {
+    roleRadio.checked = true;
+    roleRadio.dispatchEvent(new Event("change"));
+  }
+}
 if (redirectPhone) {
   otpPhoneInput.value = redirectPhone;
   usernameInput.value = redirectPhone;

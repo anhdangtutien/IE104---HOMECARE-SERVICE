@@ -12,13 +12,14 @@
 -- ---------- 1. TÀI KHOẢN (đăng nhập bằng số điện thoại) ----------
 create table if not exists public.users (
   id            uuid primary key default gen_random_uuid(),
-  phone         text not null unique,                     -- 10 hoặc 11 chữ số
+  phone         text not null,                            -- 10 hoặc 11 chữ số
   name          text,
   role          text not null default 'khach-hang'
                 check (role in ('khach-hang', 'bac-si')),
   password_hash text,                                     -- bản băm mật khẩu (HMAC-SHA256)
   created_at    timestamptz not null default now(),
-  last_login_at timestamptz
+  last_login_at timestamptz,
+  unique (phone, role)                                    -- 1 SĐT có thể đăng ký 1 tài khoản Khách hàng và 1 tài khoản Bác sĩ
 );
 
 

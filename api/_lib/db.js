@@ -148,8 +148,8 @@ function checkUnique(table, rows, row) {
     if (other === row) {
       continue;
     }
-    if (table === "users" && other.phone === row.phone) {
-      throw new ConflictError("users_phone_key");
+    if (table === "users" && other.phone === row.phone && other.role === row.role) {
+      throw new ConflictError("users_phone_role_key");
     }
     if (table === "bookings") {
       if (other.code === row.code) {

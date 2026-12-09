@@ -38,29 +38,32 @@ function getLoggedInDoctor() {
   });
   if (found) return found;
 
-  // 2. Tìm trong danh sách tài khoản đã đăng ký vai trò bác sĩ
+  // 2. Tìm trong danh sách tài khoản đã đăng ký vai trò bác sĩ (đánh số từ 100 giống du-lieu.js và dat-kham.js)
   let accounts = [];
   try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-  const accIndex = accounts.findIndex(function (a) {
-    return (a.phone === phone || (a.fullname && name && a.fullname.toLowerCase() === name.toLowerCase())) && a.role === "bac-si";
+  const doctorAccounts = accounts.filter(function (a) { return a.role === "bac-si"; });
+  const accIndex = doctorAccounts.findIndex(function (a) {
+    return a.phone === phone || (a.fullname && name && a.fullname.toLowerCase() === name.toLowerCase());
   });
 
   if (accIndex !== -1) {
-    const acc = accounts[accIndex];
+    const acc = doctorAccounts[accIndex];
     const docId = 100 + accIndex;
     let existing = findDoctor(docId);
     if (!existing) {
+      let accDocProf = null;
+      try { accDocProf = JSON.parse(localStorage.getItem("homecare_doctor_profile_" + acc.phone)); } catch (e) {}
       existing = {
         id: docId,
         name: (acc.fullname.startsWith("BS") || acc.fullname.startsWith("ThS") ? "" : "BS. ") + acc.fullname,
         letter: getInitial(acc.fullname),
         type: "bac-si",
-        specialty: acc.specialty || "Nội tổng quát & Đa khoa",
+        specialty: (accDocProf && accDocProf.specialty) || acc.specialty || "Nội tổng quát & Đa khoa",
         rating: 5.0,
         visits: 0,
-        treats: acc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
-        price: 300000,
-        area: acc.street || "TP. Hồ Chí Minh",
+        treats: (accDocProf && accDocProf.treats) || acc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+        price: (accDocProf && accDocProf.price) || 300000,
+        area: (accDocProf && accDocProf.area) || acc.street || "TP. Hồ Chí Minh",
         phone: acc.phone
       };
       doctorData.push(existing);
@@ -73,10 +76,13 @@ function getLoggedInDoctor() {
     return findDoctor(DEMO_DOCTOR_ID);
   }
 
-  // 4. Nếu là bác sĩ mới tạo có hồ sơ trong homecare_doctor_profile
+  // 4. Nếu là bác sĩ mới tạo có hồ sơ riêng theo SĐT
   let doctorProf = null;
-  try { doctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
-  if (doctorProf && doctorProf.name) {
+  try {
+    doctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile_" + phone)) ||
+      JSON.parse(localStorage.getItem("homecare_doctor_profile"));
+  } catch (e) {}
+  if (doctorProf && doctorProf.name && (!doctorProf.phone || doctorProf.phone === phone)) {
     const docId = 99;
     let existing = findDoctor(docId);
     if (!existing) {
@@ -241,7 +247,7 @@ function getProfile() {
     accounts = [];
   }
   const matched = accounts.find(function (acc) {
-    return acc.phone === currentPhone;
+    return acc.phone === currentPhone && acc.role === "khach-hang";
   });
 
   const username = (currentUser && currentUser.username) || currentPhone;
@@ -715,9 +721,15 @@ const practiceForm = document.getElementById("practice-form");
 
 function fillPracticeForm() {
   const currentDocId = getCurrentDoctorId();
+  const currentPhone = (currentUser && (currentUser.phone || currentUser.username)) || "";
   const doctor = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
-  let doctorProf = null;
-  try { doctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
+  let doctorProf = currentPhone ? readStorage("homecare_doctor_profile_" + currentPhone, null) : null;
+  if (!doctorProf) {
+    const fallbackProf = readStorage("homecare_doctor_profile", null);
+    if (fallbackProf && (!fallbackProf.phone || !currentPhone || fallbackProf.phone === currentPhone)) {
+      doctorProf = fallbackProf;
+    }
+  }
 
   document.getElementById("practice-specialty").value = (doctorProf && doctorProf.specialty) || doctor.specialty || "";
   document.getElementById("practice-workplace").value = (doctorProf && doctorProf.workplace) || doctor.workplace || "";
@@ -731,10 +743,23 @@ function fillPracticeForm() {
 // Lưu phần bác sĩ đã sửa. du-lieu.js sẽ đọc lại và áp dụng ở mọi trang
 function saveDoctorEdits(changes) {
   const currentDocId = getCurrentDoctorId();
+  const currentPhone = (currentUser && (currentUser.phone || currentUser.username)) || "";
+  const docKey = currentPhone ? "homecare_doctor_profile_" + currentPhone : "homecare_doctor_profile";
   const doctor = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
-  const edits = readStorage("homecare_doctor_profile", { id: currentDocId });
+
+  let edits = readStorage(docKey, null);
+  if (!edits) {
+    const fallbackProf = readStorage("homecare_doctor_profile", null);
+    edits = (fallbackProf && (!fallbackProf.phone || !currentPhone || fallbackProf.phone === currentPhone))
+      ? fallbackProf
+      : { id: currentDocId };
+  }
   Object.assign(edits, changes);                         // chép các thuộc tính mới đè lên
   edits.id = currentDocId;
+  if (currentPhone) {
+    edits.phone = currentPhone;
+  }
+  writeStorage(docKey, edits);
   writeStorage("homecare_doctor_profile", edits);
   if (doctor) {
     Object.assign(doctor, changes);                      // cập nhật luôn dữ liệu đang dùng

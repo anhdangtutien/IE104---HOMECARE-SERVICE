@@ -190,7 +190,7 @@ function loadRegisteredDoctors() {
   try { currentUser = JSON.parse(localStorage.getItem("homecare_user")); } catch (e) {}
   if (currentUser && currentUser.role === "bac-si" && currentUser.name) {
     const existsInAccounts = accounts.some(function (acc) {
-      return (acc.phone && acc.phone === currentUser.phone) || acc.fullname === currentUser.name;
+      return acc.role === "bac-si" && ((acc.phone && acc.phone === currentUser.phone) || acc.fullname === currentUser.name);
     });
     if (!existsInAccounts) {
       accounts.push({
@@ -203,14 +203,22 @@ function loadRegisteredDoctors() {
     }
   }
 
-  let doctorProf = null;
-  try { doctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
+  let sharedDoctorProf = null;
+  try { sharedDoctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
 
   const doctorAccounts = accounts.filter(function (acc) {
     return acc.role === "bac-si";
   });
 
   doctorAccounts.forEach(function (acc, index) {
+    let doctorProf = null;
+    try {
+      doctorProf = acc.phone ? JSON.parse(localStorage.getItem("homecare_doctor_profile_" + acc.phone)) : null;
+    } catch (e) {}
+    if (!doctorProf && sharedDoctorProf && sharedDoctorProf.phone === acc.phone) {
+      doctorProf = sharedDoctorProf;
+    }
+
     const alreadyExists = doctors.some(function (d) {
       return (acc.phone && d.phone === acc.phone) || d.name.toLowerCase().includes(acc.fullname.toLowerCase());
     });
@@ -224,13 +232,13 @@ function loadRegisteredDoctors() {
         name: title + acc.fullname,
         letter: initial,
         type: isNurse ? "dieu-duong" : "bac-si",
-        specialty: (doctorProf && doctorProf.phone === acc.phone && doctorProf.specialty) || acc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
+        specialty: (doctorProf && doctorProf.specialty) || acc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
         rating: 5.0,
         visits: 0,
-        treats: (doctorProf && doctorProf.phone === acc.phone && doctorProf.treats) || acc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+        treats: (doctorProf && doctorProf.treats) || acc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
         schedule: "Thứ 2 - Thứ 7 (08:00 - 17:00)",
-        price: (doctorProf && doctorProf.phone === acc.phone && doctorProf.price) || 300000,
-        area: (doctorProf && doctorProf.phone === acc.phone && doctorProf.area) || acc.street || "TP. Hồ Chí Minh",
+        price: (doctorProf && doctorProf.price) || 300000,
+        area: (doctorProf && doctorProf.area) || acc.street || "TP. Hồ Chí Minh",
         phone: acc.phone
       });
     }
