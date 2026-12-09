@@ -435,6 +435,10 @@ function restoreSymptoms(symptoms, otherText) {
 bookingForm.addEventListener("submit", function (event) {
   event.preventDefault();
 
+  if (bookingUser !== null && bookingUser.role === "bac-si") {
+    return;
+  }
+
   const firstError = validateBooking();
   if (firstError !== null) {
     firstError.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -511,9 +515,18 @@ function fillSavedData() {
 
 
 /* ---------- 13. CHẠY KHI MỞ TRANG ---------- */
-// AI prompt: "Bắt buộc đăng nhập mới được đặt lịch khám" – chưa đăng nhập bằng
-// số điện thoại + OTP thì thay cả form bằng lời mời đăng nhập
-if (isVerifiedUser(bookingUser) === false) {
+// Khóa chức năng đặt lịch nếu đang đăng nhập bằng tài khoản bác sĩ
+if (bookingUser !== null && bookingUser.role === "bac-si") {
+  document.getElementById("booking-area").innerHTML = `
+    <div class="empty-box">
+      <i class="fa-solid fa-user-doctor"></i>
+      <h3>Tài khoản bác sĩ không sử dụng chức năng đặt lịch</h3>
+      <p>Bạn đang đăng nhập bằng tài khoản bác sĩ. Hãy vào trang quản lý để xem và xác nhận lịch hẹn của bệnh nhân, hoặc đăng xuất để dùng tài khoản khách hàng.</p>
+      <a href="ho-so.html#lich-kham" class="btn btn-primary">
+        <i class="fa-solid fa-stethoscope"></i> Lịch hẹn bệnh nhân
+      </a>
+    </div>`;
+} else if (isVerifiedUser(bookingUser) === false) {
   const notLoggedIn = bookingUser === null;
   document.getElementById("booking-area").innerHTML = `
     <div class="empty-box">

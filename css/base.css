@@ -190,6 +190,11 @@ button {
   border-radius: 999px;        /* bo tròn 2 đầu như viên thuốc */
 }
 
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 
 /* --- Ảnh đại diện bác sĩ: hình tròn chứa chữ cái đầu của tên --- */
 .avatar {

@@ -14,6 +14,8 @@
 
 
 /* ---------- 1. LẤY CÁC PHẦN TỬ HTML CẦN DÙNG ---------- */
+const homeUser = getCurrentUser();
+const isDoctorUser = homeUser !== null && homeUser.role === "bac-si";
 const searchForm = document.getElementById("hero-search");
 const searchInput = document.getElementById("search-input");
 const searchError = document.getElementById("search-error");
@@ -69,9 +71,21 @@ function normalizeText(text) {
 // 4.2. Dữ liệu để gợi ý
 // Các trang dịch vụ / hướng dẫn (keywords: từ khóa phụ, viết không dấu)
 const SEARCH_PAGES = [
-  { text: "Đặt khám tại nhà", type: "Dịch vụ", link: "dat-kham.html", icon: "fa-solid fa-house-medical", keywords: "bac si den nha kham benh" },
+  {
+    text: isDoctorUser ? "Khám bệnh tại nhà" : "Đặt khám tại nhà",
+    type: "Dịch vụ",
+    link: isDoctorUser ? "dich-vu.html#kham-tai-nha" : "dat-kham.html",
+    icon: "fa-solid fa-house-medical",
+    keywords: "bac si den nha kham benh"
+  },
   { text: "Gọi video với bác sĩ", type: "Dịch vụ", link: "dich-vu.html#goi-video", icon: "fa-solid fa-video", keywords: "tu van online truc tuyen" },
-  { text: "Đặt lịch xét nghiệm tại nhà", type: "Dịch vụ", link: "dich-vu.html#xet-nghiem", icon: "fa-solid fa-syringe", keywords: "lay mau mau xet nghiem" },
+  {
+    text: isDoctorUser ? "Xét nghiệm tại nhà" : "Đặt lịch xét nghiệm tại nhà",
+    type: "Dịch vụ",
+    link: "dich-vu.html#xet-nghiem",
+    icon: "fa-solid fa-syringe",
+    keywords: "lay mau mau xet nghiem"
+  },
   { text: "Gói chăm sóc định kỳ", type: "Gói chăm sóc", link: "goi-cham-soc.html", icon: "fa-solid fa-kit-medical", keywords: "goi thang nam nguoi cao tuoi" },
   { text: "Cách đặt lịch khám", type: "Hướng dẫn", link: "huong-dan.html#dat-lich", icon: "fa-regular fa-circle-question", keywords: "huong dan dat lich" },
   { text: "Câu hỏi thường gặp", type: "Hướng dẫn", link: "huong-dan.html#cau-hoi", icon: "fa-regular fa-circle-question", keywords: "faq hoi dap" },
@@ -270,6 +284,10 @@ for (const card of doctorCards) {
     const doctorName = card.querySelector("h3").textContent;
     bookButton.href = "dat-kham.html?q=" + encodeURIComponent(doctorName);
   }
+
+  if (isDoctorUser && bookButton !== null) {
+    bookButton.textContent = "Xem hồ sơ";
+  }
 }
 
 
@@ -303,7 +321,7 @@ function renderMoreDoctors() {
         <h3>${escapeHTML(doctor.name)}</h3>
         <p class="doctor-specialty">${escapeHTML(doctor.specialty)}</p>
         <p class="doctor-visits"><i class="fa-solid fa-user-check"></i> ${doctor.visits} lượt khám</p>
-        <a href="chi-tiet-bac-si.html?id=${doctor.id}" class="btn btn-outline btn-small">Đặt lịch</a>
+        <a href="chi-tiet-bac-si.html?id=${doctor.id}" class="btn btn-outline btn-small">${isDoctorUser ? "Xem hồ sơ" : "Đặt lịch"}</a>
       </div>`;
   }
   moreDoctorGrid.innerHTML = html;
@@ -324,3 +342,25 @@ toggleDoctorsButton.addEventListener("click", function () {
 });
 
 renderMoreDoctors();
+
+// Nếu đang đăng nhập là bác sĩ -> đổi chữ "Đặt khám" / "Đặt lịch" ở khối dịch vụ và danh sách mở rộng
+if (isDoctorUser) {
+  const moreDoctorsLink = document.querySelector(".more-doctors-link a");
+  if (moreDoctorsLink !== null) {
+    moreDoctorsLink.innerHTML = 'Xem danh sách bác sĩ <i class="fa-solid fa-arrow-right"></i>';
+  }
+
+  for (const serviceCard of document.querySelectorAll(".services-grid .service-card")) {
+    const label = serviceCard.querySelector("span");
+    if (label === null) {
+      continue;
+    }
+    const text = label.textContent.trim();
+    if (text === "Đặt khám tại nhà") {
+      label.textContent = "Khám bệnh tại nhà";
+      serviceCard.href = "dich-vu.html#kham-tai-nha";
+    } else if (text === "Đặt lịch xét nghiệm") {
+      label.textContent = "Xét nghiệm tại nhà";
+    }
+  }
+}

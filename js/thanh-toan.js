@@ -16,6 +16,8 @@
 
 
 /* ---------- 1. ĐỌC ĐƠN TẠM ---------- */
+const payUser = getCurrentUser();
+const isDoctorUser = payUser !== null && payUser.role === "bac-si";
 const pendingBooking = readStorage("homecare_pending", null);
 
 let payDoctor = null;
@@ -270,6 +272,9 @@ async function goToVnpay(code) {
 
 paymentForm.addEventListener("submit", async function (event) {
   event.preventDefault();
+  if (isDoctorUser) {
+    return;
+  }
   submitError.textContent = "";
 
   if (agreeCheckbox.checked === false) {
@@ -425,7 +430,15 @@ async function showVnpayReturn() {
 
 
 /* ---------- 11. CHẠY KHI MỞ TRANG ---------- */
-if (returnCode !== null) {
+if (isDoctorUser) {
+  document.getElementById("payment-area").innerHTML = `
+    <div class="empty-box">
+      <i class="fa-solid fa-user-doctor"></i>
+      <h3>Tài khoản bác sĩ không sử dụng chức năng đặt lịch</h3>
+      <p>Bạn đang đăng nhập bằng tài khoản bác sĩ nên không thể đặt lịch hoặc thanh toán dịch vụ. Vui lòng quản lý lịch hẹn bệnh nhân tại hồ sơ.</p>
+      <a href="ho-so.html#lich-kham" class="btn btn-primary">Lịch hẹn bệnh nhân</a>
+    </div>`;
+} else if (returnCode !== null) {
   showVnpayReturn();
 } else if (returnResult === "loi") {
   document.getElementById("payment-area").innerHTML = `

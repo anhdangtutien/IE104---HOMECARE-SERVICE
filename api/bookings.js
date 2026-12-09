@@ -145,8 +145,11 @@ async function handleGet(req, res) {
 /* ---------- 3. TẠO LỊCH HẸN (POST) ---------- */
 
 async function handlePost(req, res) {
-  // Bắt buộc đăng nhập
+  // Bắt buộc đăng nhập và không phải vai trò bác sĩ
   const session = auth.requireUser(req);
+  if (session.role === "bac-si") {
+    throw new HttpError(403, "Tài khoản bác sĩ không thể đặt lịch khám. Vui lòng sử dụng tài khoản khách hàng.");
+  }
   const body = await readJson(req);
 
   // Bác sĩ và dịch vụ phải có thật

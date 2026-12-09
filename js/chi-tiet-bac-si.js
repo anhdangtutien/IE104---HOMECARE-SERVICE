@@ -15,6 +15,8 @@
 /* ---------- 1. ĐỌC ID TRÊN LINK ---------- */
 const profileParams = new URLSearchParams(window.location.search);
 const profileDoctor = findDoctor(profileParams.get("id"));
+const viewerUser = getCurrentUser();
+const isDoctorUser = viewerUser !== null && viewerUser.role === "bac-si";
 
 
 /* ---------- 2. ĐIỀN THÔNG TIN CƠ BẢN ---------- */
@@ -32,7 +34,40 @@ function fillBasicInfo(doctor) {
   document.getElementById("doctor-area").textContent = "Phục vụ tại " + doctor.area;
   document.getElementById("doctor-price").textContent = formatMoney(doctor.price);
 
-  document.getElementById("book-button").href = "dat-lich.html?id=" + doctor.id;
+  const bookButton = document.getElementById("book-button");
+  if (isDoctorUser) {
+    const breadcrumbListLink = document.querySelector('.profile-breadcrumb a[href="dat-kham.html"]');
+    if (breadcrumbListLink !== null) {
+      breadcrumbListLink.textContent = "Đội ngũ bác sĩ";
+    }
+
+    if (bookButton !== null) {
+      bookButton.href = "ho-so.html#lich-kham";
+      bookButton.className = "btn btn-outline btn-block";
+      bookButton.innerHTML = `<i class="fa-solid fa-stethoscope"></i> Lịch hẹn bệnh nhân`;
+    }
+
+    const videoButton = document.querySelector('.profile-price a[href="dich-vu.html#goi-video"]');
+    if (videoButton !== null) {
+      videoButton.hidden = true;
+    }
+
+    const priceBox = document.querySelector(".profile-price");
+    if (priceBox !== null && document.getElementById("doctor-view-note") === null) {
+      const note = document.createElement("p");
+      note.id = "doctor-view-note";
+      note.className = "note";
+      note.textContent = "Tài khoản bác sĩ chỉ xem hồ sơ, không đặt lịch khám.";
+      priceBox.appendChild(note);
+    }
+
+    const asideHotlineNote = document.querySelector(".aside-hotline small");
+    if (asideHotlineNote !== null) {
+      asideHotlineNote.textContent = "Cần hỗ trợ?";
+    }
+  } else if (bookButton !== null) {
+    bookButton.href = "dat-lich.html?id=" + doctor.id;
+  }
 
   // Bác sĩ hay điều dưỡng -> chữ trên nút khác nhau
   let role = "bác sĩ";
@@ -102,7 +137,7 @@ function fillServiceTable(doctor) {
         <td>${service.duration}</td>
         <td class="price">${formatMoney(service.price)}</td>
         <td>
-          <a href="dat-lich.html?id=${doctor.id}&dv=${service.id}" class="btn btn-outline btn-small">Chọn</a>
+          ${isDoctorUser ? "" : `<a href="dat-lich.html?id=${doctor.id}&dv=${service.id}" class="btn btn-outline btn-small">Chọn</a>`}
         </td>
       </tr>`;
   }
@@ -133,6 +168,8 @@ function fillSchedule(doctor) {
       slots.forEach(function (time, index) {
         if (isSlotBooked(doctor, dateKey, index)) {
           slotsHTML += `<span class="slot full" title="Đã có người đặt">${time}</span>`;
+        } else if (isDoctorUser) {
+          slotsHTML += `<span class="slot" title="Còn trống">${time}</span>`;
         } else {
           slotsHTML += `<a class="slot" href="dat-lich.html?id=${doctor.id}&ngay=${dateKey}&gio=${time}">${time}</a>`;
         }
@@ -149,6 +186,12 @@ function fillSchedule(doctor) {
   }
 
   document.getElementById("schedule-grid").innerHTML = html;
+  if (isDoctorUser) {
+    const scheduleNote = document.querySelector("#lich-lam-viec .note");
+    if (scheduleNote !== null) {
+      scheduleNote.textContent = "Lịch làm việc dự kiến trong 7 ngày tới (chế độ chỉ xem dành cho bác sĩ).";
+    }
+  }
 }
 
 

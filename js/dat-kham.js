@@ -249,6 +249,15 @@ let currentSort = "default";  // kiểu sắp xếp
 let currentSpecialty = "";    // chuyên khoa đang lọc ("" = tất cả)
 let currentPageNumber = 1;    // trang đang xem
 
+// Kiểm tra tài khoản đang đăng nhập có phải vai trò bác sĩ không
+let isDoctorUser = false;
+try {
+  const savedUser = JSON.parse(localStorage.getItem("homecare_user"));
+  isDoctorUser = savedUser !== null && savedUser.role === "bac-si";
+} catch (error) {
+  isDoctorUser = false;
+}
+
 
 /* ---------- 3. LẤY CÁC PHẦN TỬ HTML ---------- */
 const doctorList = document.getElementById("doctor-list");
@@ -310,7 +319,7 @@ function createDoctorCard(doctor) {
         <span><i class="fa-solid fa-location-dot"></i>Khu vực phục vụ: ${doctor.area}</span>
         <span>
           <a href="chi-tiet-bac-si.html?id=${doctor.id}" class="btn btn-outline btn-small">Xem hồ sơ</a>
-          <button type="button" class="btn btn-primary btn-small" onclick="bookDoctor(${doctor.id})">Đặt lịch</button>
+          ${isDoctorUser ? "" : `<button type="button" class="btn btn-primary btn-small" onclick="bookDoctor(${doctor.id})">Đặt lịch</button>`}
         </span>
       </div>
     </article>
@@ -446,6 +455,10 @@ function renderPagination(totalPages) {
    Chuyển sang trang đặt lịch (chọn gói, ngày giờ, nhập thông tin),
    mang theo id của bác sĩ trên link: dat-lich.html?id=3 */
 function bookDoctor(id) {
+  if (isDoctorUser) {
+    alert("Tài khoản bác sĩ không sử dụng chức năng đặt lịch khám.");
+    return;
+  }
   window.location.href = "dat-lich.html?id=" + id;
 }
 
@@ -548,3 +561,16 @@ if (doctorOfSpecialty !== undefined) {
 
 renderSpecialtyOptions();
 renderDoctors();
+
+// Nếu đang đăng nhập bằng vai trò bác sĩ -> ẩn thông điệp đặt khám
+if (isDoctorUser) {
+  document.title = "Đội ngũ bác sĩ - HomeCare";
+  const heroTitle = document.querySelector(".booking-hero-text h1");
+  if (heroTitle !== null) {
+    heroTitle.textContent = "ĐỘI NGŨ BÁC SĨ & ĐIỀU DƯỠNG";
+  }
+  const hotlineNote = document.querySelector(".sidebar-hotline small");
+  if (hotlineNote !== null) {
+    hotlineNote.textContent = "Hỗ trợ y bác sĩ 24/7";
+  }
+}

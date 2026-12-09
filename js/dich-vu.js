@@ -37,6 +37,16 @@ const LAB_NURSE_ID = 11;       // ĐD. Ngô Thị P - chuyên lấy máu xét ng
 /* ---------- 2. LẤY CÁC PHẦN TỬ HTML ---------- */
 const labList = document.getElementById("lab-list");
 const labError = document.getElementById("lab-error");
+const labBookButton = document.getElementById("lab-book");
+
+// Kiểm tra vai trò bác sĩ (dich-vu.html không nạp du-lieu.js nên đọc trực tiếp)
+let isDoctorUser = false;
+try {
+  const savedUser = JSON.parse(localStorage.getItem("homecare_user"));
+  isDoctorUser = savedUser !== null && savedUser.role === "bac-si";
+} catch (error) {
+  isDoctorUser = false;
+}
 
 
 /* ---------- 3. TẠO DANH SÁCH ---------- */
@@ -109,12 +119,32 @@ for (const button of presetButtons) {
       checkbox.checked = ids.includes(checkbox.value);
     }
     updateLabSummary();
+
+// Tài khoản bác sĩ -> khóa nút đặt lịch lấy mẫu và đổi chữ các nút chọn bác sĩ
+if (isDoctorUser) {
+  if (labBookButton !== null) {
+    labBookButton.disabled = true;
+    labBookButton.innerHTML = `<i class="fa-solid fa-lock"></i> Chức năng dành cho khách hàng`;
+  }
+
+  const labNote = document.querySelector(".lab-note");
+  if (labNote !== null) {
+    labNote.textContent = "Tài khoản bác sĩ không sử dụng chức năng đặt lịch lấy mẫu.";
+  }
+
+  for (const doctorLink of document.querySelectorAll('a[href="dat-kham.html"].btn')) {
+    doctorLink.textContent = "Xem đội ngũ bác sĩ";
+  }
+}
   });
 }
 
 
 /* ---------- 6. ĐẶT LỊCH LẤY MẪU ---------- */
-document.getElementById("lab-book").addEventListener("click", function () {
+labBookButton.addEventListener("click", function () {
+  if (isDoctorUser) {
+    return;
+  }
   const selected = getSelectedTests();
 
   if (selected.length === 0) {
@@ -134,3 +164,20 @@ document.getElementById("lab-book").addEventListener("click", function () {
 });
 
 updateLabSummary();
+
+// Tài khoản bác sĩ -> khóa nút đặt lịch lấy mẫu và đổi chữ các nút chọn bác sĩ
+if (isDoctorUser) {
+  if (labBookButton !== null) {
+    labBookButton.disabled = true;
+    labBookButton.innerHTML = `<i class="fa-solid fa-lock"></i> Chức năng dành cho khách hàng`;
+  }
+
+  const labNote = document.querySelector(".lab-note");
+  if (labNote !== null) {
+    labNote.textContent = "Tài khoản bác sĩ không sử dụng chức năng đặt lịch lấy mẫu.";
+  }
+
+  for (const doctorLink of document.querySelectorAll('a[href="dat-kham.html"].btn')) {
+    doctorLink.textContent = "Xem đội ngũ bác sĩ";
+  }
+}

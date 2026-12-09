@@ -62,3 +62,21 @@ faqToggle.addEventListener("click", function () {
 
   faqToggle.textContent = hasClosed ? "Thu gọn" : "Mở tất cả";
 });
+
+
+/* ---------- 3. KHÓA / ĐỔI NÚT ĐẶT LỊCH KHI LÀ BÁC SĨ ---------- */
+let isDoctorUser = false;
+try {
+  const savedUser = JSON.parse(localStorage.getItem("homecare_user"));
+  isDoctorUser = savedUser !== null && savedUser.role === "bac-si";
+} catch (error) {
+  isDoctorUser = false;
+}
+
+if (isDoctorUser) {
+  const guideButton = document.querySelector('.guide-action a[href="dat-kham.html"]');
+  if (guideButton !== null) {
+    guideButton.href = "ho-so.html#lich-kham";
+    guideButton.textContent = "Xem lịch hẹn bệnh nhân";
+  }
+}

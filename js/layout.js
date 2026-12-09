@@ -20,6 +20,16 @@
    Biến khai báo bên trong hàm này không "rò ra ngoài" nên không đụng ai. */
 (function () {
 
+  // Tài khoản đang đăng nhập (js/dang-nhap.js lưu vào localStorage), chưa đăng nhập -> null.
+  // try...catch: trình duyệt chặn localStorage (ẩn danh) thì coi như chưa đăng nhập
+  let loggedInUser = null;
+  try {
+    loggedInUser = JSON.parse(localStorage.getItem("homecare_user"));
+  } catch (error) {
+    loggedInUser = null;
+  }
+  const isDoctorUser = loggedInUser !== null && loggedInUser.role === "bac-si";
+
   /* ---------- 1. DỮ LIỆU MENU ----------
      page     : khớp với data-page ở <body> (trang nào có data-page này
                 thì mục menu tương ứng sẽ được tô sáng)
@@ -36,9 +46,9 @@
       text: "Dịch vụ",
       link: "dich-vu.html",
       children: [
-        { text: "Đặt khám tại nhà", link: "dat-kham.html" },
+        { text: isDoctorUser ? "Khám bệnh tại nhà" : "Đặt khám tại nhà", link: isDoctorUser ? "dich-vu.html#kham-tai-nha" : "dat-kham.html" },
         { text: "Gọi video với bác sĩ", link: "dich-vu.html#goi-video" },
-        { text: "Đặt lịch xét nghiệm", link: "dich-vu.html#xet-nghiem" },
+        { text: isDoctorUser ? "Xét nghiệm tại nhà" : "Đặt lịch xét nghiệm", link: "dich-vu.html#xet-nghiem" },
         { text: "Gói chăm sóc định kỳ", link: "goi-cham-soc.html" }
       ]
     },
@@ -75,15 +85,6 @@
   // Năm hiện tại, dùng cho dòng bản quyền
   const currentYear = new Date().getFullYear();
 
-  // Tài khoản đang đăng nhập (js/dang-nhap.js lưu vào localStorage), chưa đăng nhập -> null.
-  // try...catch: trình duyệt chặn localStorage (ẩn danh) thì coi như chưa đăng nhập
-  let loggedInUser = null;
-  try {
-    loggedInUser = JSON.parse(localStorage.getItem("homecare_user"));
-  } catch (error) {
-    loggedInUser = null;
-  }
-
   // Nút ở thanh trên cùng: chưa đăng nhập -> "Tài khoản" (sang trang đăng nhập),
   // đã đăng nhập -> hiện tên (sang trang hồ sơ). Tên được điền bằng textContent ở bước 3
   let accountButtonHTML = `
@@ -98,7 +99,6 @@
   }
 
   // Nút hành động nổi bật (CTA) ở menu: Bác sĩ -> "Lịch hẹn bệnh nhân", Khách hàng -> "Đặt lịch khám"
-  const isDoctorUser = loggedInUser !== null && loggedInUser.role === "bac-si";
   const ctaButtonHTML = isDoctorUser
     ? `
       <a href="ho-so.html#lich-kham" class="btn btn-primary header-cta" title="Quản lý lịch hẹn của bệnh nhân">
@@ -170,7 +170,7 @@
         <a href="tel:19001234" class="header-hotline">
           <span class="header-hotline-icon"><i class="fa-solid fa-phone"></i></span>
           <span>
-            <small>Tư vấn/Đặt lịch</small>
+            <small>${isDoctorUser ? "Hotline hỗ trợ" : "Tư vấn/Đặt lịch"}</small>
             <strong>1900 1234</strong>
           </span>
         </a>
@@ -217,7 +217,7 @@
         <div>
           <h4 class="footer-title">Hỗ trợ</h4>
           <ul class="footer-links">
-            <li><a href="huong-dan.html#dat-lich">Hướng dẫn đặt lịch</a></li>
+            <li><a href="${isDoctorUser ? "ho-so.html#lich-kham" : "huong-dan.html#dat-lich"}">${isDoctorUser ? "Quản lý lịch hẹn" : "Hướng dẫn đặt lịch"}</a></li>
             <li><a href="huong-dan.html#cau-hoi">Câu hỏi thường gặp</a></li>
             <li><a href="huong-dan.html#hoan-tien">Chính sách hoàn tiền</a></li>
             <li><a href="huong-dan.html#dieu-khoan">Điều khoản sử dụng</a></li>
