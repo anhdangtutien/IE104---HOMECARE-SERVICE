@@ -453,10 +453,12 @@ function renderStats() {
   if (isDoctor) {
     const list = getDoctorAppointments();
     const doctor = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
+    const completedCount = countBy(list, function (a) { return a.status === "hoan-thanh"; });
+    const totalVisits = (doctor.visits || 0) + (Number(doctor.id) === 1 ? Math.max(0, completedCount - 2) : completedCount);
     html =
       statCard("fa-regular fa-hourglass-half", countBy(list, function (a) { return a.status === "cho-xac-nhan"; }), "Chờ xác nhận") +
       statCard("fa-regular fa-calendar-check", countBy(list, function (a) { return a.status === "sap-toi"; }), "Lịch sắp tới") +
-      statCard("fa-solid fa-star", (doctor.rating || 5.0).toFixed(1) + " ★", (doctor.visits || 0) + " lượt khám") +
+      statCard("fa-solid fa-user-check", totalVisits, "Lượt khám") +
       statCard("fa-solid fa-sack-dollar", formatMoney(sumCompleted(list)), "Thu nhập đã hoàn thành");
   } else {
     const list = getAppointments();

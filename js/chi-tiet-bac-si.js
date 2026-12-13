@@ -27,8 +27,7 @@ function fillBasicInfo(doctor) {
   document.getElementById("doctor-avatar").textContent = doctor.letter;
   document.getElementById("doctor-name").textContent = doctor.name;
   document.getElementById("doctor-specialty").textContent = doctor.specialty;
-  document.getElementById("doctor-rating").textContent =
-    doctor.rating.toFixed(1) + " (" + doctor.visits + " lượt khám)";
+  document.getElementById("doctor-rating").textContent = (doctor.visits || 0) + " lượt khám";
   document.getElementById("doctor-experience").textContent = doctor.experience + " năm kinh nghiệm";
   document.getElementById("doctor-workplace").textContent = doctor.workplace;
   document.getElementById("doctor-area").textContent = "Phục vụ tại " + doctor.area;
