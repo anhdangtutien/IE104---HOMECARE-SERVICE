@@ -41,14 +41,12 @@ function fillBasicInfo(doctor) {
     }
 
     if (bookButton !== null) {
-      bookButton.href = "ho-so.html#lich-kham";
-      bookButton.className = "btn btn-outline btn-block";
-      bookButton.innerHTML = `<i class="fa-solid fa-stethoscope"></i> Lịch hẹn bệnh nhân`;
+      bookButton.remove();
     }
 
     const videoButton = document.querySelector('.profile-price a[href="dich-vu.html#goi-video"]');
     if (videoButton !== null) {
-      videoButton.hidden = true;
+      videoButton.remove();
     }
 
     const priceBox = document.querySelector(".profile-price");
