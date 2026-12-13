@@ -105,6 +105,7 @@ function bookingToAppointment(booking) {
   return {
     code: booking.code,
     doctorId: booking.doctorId,
+    doctorName: booking.doctorName || "",
     serviceId: booking.serviceId,
     date: booking.date,
     time: booking.time,

@@ -29,12 +29,16 @@ function getLoggedInDoctor() {
   const phone = currentUser.phone || currentUser.username;
   const name = currentUser.name || "";
 
-  // 1. Tìm trong doctorData (đã nạp cả bác sĩ mẫu và bác sĩ đăng ký)
+  // 1. Tìm trong doctorData: ưu tiên khớp đúng SĐT trước, sau đó mới đối chiếu tên
+  const foundByPhone = doctorData.find(function (d) {
+    return d.phone && d.phone === phone;
+  });
+  if (foundByPhone) return foundByPhone;
+
   const found = doctorData.find(function (d) {
-    return (d.phone && d.phone === phone) ||
-      (d.name && name && (d.name.toLowerCase() === name.toLowerCase() ||
+    return d.name && name && (d.name.toLowerCase() === name.toLowerCase() ||
        d.name.toLowerCase().includes(name.toLowerCase()) ||
-       name.toLowerCase().includes(d.name.toLowerCase())));
+       name.toLowerCase().includes(d.name.toLowerCase()));
   });
   if (found) return found;
 
@@ -307,13 +311,22 @@ function getDoctorSamples() {
   return list;
 }
 
+function cleanDocName(text) {
+  return String(text || "").replace(/^(BS\.|ThS\.|ĐD\.)\s*/i, "").trim().toLowerCase();
+}
+
 // Toàn bộ lịch của bác sĩ = lịch khách hàng vừa đặt với bác sĩ này
 // + lịch bệnh nhân đặt thật (tải từ database ở mục 16).
 // Chỉ bác sĩ mẫu số 1 (ThS. Trần Ngọc C) mới có dữ liệu mẫu tạo sẵn
 function getDoctorAppointments() {
-  const currentDocId = getCurrentDoctorId();
+  const loggedDoctor = getLoggedInDoctor();
+  const currentDocId = loggedDoctor ? loggedDoctor.id : DEMO_DOCTOR_ID;
+  const verified = isVerifiedUser(currentUser);
   const serverCodes = serverDoctorAppointments.map(function (item) { return item.code; });
   const fromCustomers = getAppointments().filter(function (item) {
+    if (verified && item.source === "server") {
+      return false;
+    }
     return Number(item.doctorId) === Number(currentDocId) && serverCodes.includes(item.code) === false;
   });
 
@@ -321,8 +334,16 @@ function getDoctorAppointments() {
   const samples = Number(currentDocId) === 1 ? getDoctorSamples() : [];
 
   // Lọc lịch server đúng với bác sĩ này
+  // # ponytail: lọc theo doctorName cho id >= 100 để chống trùng doctor_id cục bộ; nâng cấp lên bảng doctors riêng trên Supabase khi đồng bộ đa thiết bị
+  const targetName = loggedDoctor ? cleanDocName(loggedDoctor.name) : "";
   const serverMatched = serverDoctorAppointments.filter(function (item) {
-    return Number(item.doctorId) === Number(currentDocId);
+    if (Number(item.doctorId) !== Number(currentDocId)) {
+      return false;
+    }
+    if (Number(currentDocId) >= 100 && item.doctorName && targetName) {
+      return cleanDocName(item.doctorName) === targetName;
+    }
+    return true;
   });
 
   return samples.concat(fromCustomers, serverMatched);
@@ -979,4 +1000,14 @@ if (currentUser === null) {
     }
   }
   openPanel(firstPanel);
+
+  // Khi bấm nút "Lịch hẹn bệnh nhân" (#lich-kham) ngay trong trang ho-so -> mở đúng panel và tải lại dữ liệu mới nhất
+  window.addEventListener("hashchange", function () {
+    const nextHash = window.location.hash.replace("#", "");
+    const valid = menuItems.some(function (item) { return item.panel === nextHash; });
+    if (valid) {
+      openPanel(nextHash);
+      loadServerAppointments();
+    }
+  });
 }
