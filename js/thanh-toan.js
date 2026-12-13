@@ -430,6 +430,33 @@ async function showVnpayReturn() {
 
 
 /* ---------- 11. CHẠY KHI MỞ TRANG ---------- */
+function initPaymentPage() {
+  renderAppointmentInfo();
+  updateMoney();
+  renderPayDetail();
+
+  // Hỏi máy chủ đã cấu hình VNPay chưa; chưa thì khóa lựa chọn VNPay
+  callApi("/api/auth").then(function (data) {
+    if (data.config.vnpay === false) {
+      const vnpayOption = document.getElementById("vnpay-option");
+      vnpayOption.classList.add("disabled");
+      vnpayOption.querySelector("input").disabled = true;
+      vnpayOption.querySelector("small").textContent = "Máy chủ chưa cấu hình VNPay sandbox";
+    }
+  }).catch(function () {
+  });
+}
+
+function showEmptyPending() {
+  document.getElementById("payment-area").innerHTML = `
+    <div class="empty-box">
+      <i class="fa-regular fa-calendar-xmark"></i>
+      <h3>Chưa có lịch hẹn nào đang chờ thanh toán</h3>
+      <p>Hãy chọn bác sĩ và thời gian khám trước nhé.</p>
+      <a href="dat-kham.html" class="btn btn-primary">Đặt lịch khám</a>
+    </div>`;
+}
+
 if (isDoctorUser) {
   document.getElementById("payment-area").innerHTML = `
     <div class="empty-box">
@@ -448,27 +475,20 @@ if (isDoctorUser) {
       <p>Dữ liệu VNPay trả về sai chữ ký hoặc sai số tiền. Lịch hẹn chưa được cập nhật.</p>
       <a href="ho-so.html#lich-hen" class="btn btn-primary">Xem lịch hẹn của tôi</a>
     </div>`;
-} else if (pendingBooking === null || payDoctor === null || payService === null) {
-  document.getElementById("payment-area").innerHTML = `
-    <div class="empty-box">
-      <i class="fa-regular fa-calendar-xmark"></i>
-      <h3>Chưa có lịch hẹn nào đang chờ thanh toán</h3>
-      <p>Hãy chọn bác sĩ và thời gian khám trước nhé.</p>
-      <a href="dat-kham.html" class="btn btn-primary">Đặt lịch khám</a>
-    </div>`;
-} else {
-  renderAppointmentInfo();
-  updateMoney();
-  renderPayDetail();
-
-  // Hỏi máy chủ đã cấu hình VNPay chưa; chưa thì khóa lựa chọn VNPay
-  callApi("/api/auth").then(function (data) {
-    if (data.config.vnpay === false) {
-      const vnpayOption = document.getElementById("vnpay-option");
-      vnpayOption.classList.add("disabled");
-      vnpayOption.querySelector("input").disabled = true;
-      vnpayOption.querySelector("small").textContent = "Máy chủ chưa cấu hình VNPay sandbox";
+} else if (pendingBooking !== null && (payDoctor === null || payService === null) && typeof loadServerDoctors === "function") {
+  loadServerDoctors().then(function () {
+    payDoctor = findDoctor(pendingBooking.doctorId);
+    if (payDoctor !== null) {
+      payService = findService(payDoctor, pendingBooking.serviceId);
     }
-  }).catch(function () {
+    if (payDoctor !== null && payService !== null) {
+      initPaymentPage();
+    } else {
+      showEmptyPending();
+    }
   });
+} else if (pendingBooking === null || payDoctor === null || payService === null) {
+  showEmptyPending();
+} else {
+  initPaymentPage();
 }

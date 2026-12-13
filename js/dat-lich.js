@@ -2,7 +2,7 @@
 
 /* ---------- 1. ĐỌC THAM SỐ TRÊN LINK ---------- */
 const bookingParams = new URLSearchParams(window.location.search);
-const bookingDoctor = findDoctor(bookingParams.get("id"));
+let bookingDoctor = findDoctor(bookingParams.get("id"));
 
 // Tài khoản đang đăng nhập (dang-nhap.js lưu). Đăng nhập OTP thì có verified: true + phone
 const bookingUser = getCurrentUser();
@@ -516,6 +516,48 @@ function fillSavedData() {
 
 /* ---------- 13. CHẠY KHI MỞ TRANG ---------- */
 // Khóa chức năng đặt lịch nếu đang đăng nhập bằng tài khoản bác sĩ
+function initBookingPage(doctor) {
+  bookingDoctor = doctor;
+  renderDoctorMini(bookingDoctor);
+  renderServices(bookingDoctor);
+  renderDates(bookingDoctor);
+  renderSlots();
+
+  document.getElementById("account-note").innerHTML = `
+    <i class="fa-solid fa-circle-check"></i>
+    <span>Đặt lịch bằng tài khoản <strong>${escapeHTML(bookingUser.phone)}</strong> –
+    HomeCare sẽ gọi xác nhận qua số này.</span>`;
+
+  selectService(getServices(bookingDoctor)[0].id);
+  fillSavedData();
+
+  const serviceFromLink = bookingParams.get("dv");
+  if (findService(bookingDoctor, serviceFromLink) !== null) {
+    selectService(serviceFromLink);
+  }
+
+  preselectDateTime(bookingParams.get("ngay"), bookingParams.get("gio"));
+
+  const noteFromLink = bookingParams.get("ghi-chu");
+  if (noteFromLink !== null) {
+    patientNote.value = noteFromLink;
+  }
+
+  updateAddressFields();
+  updateSummary();
+  loadServerSlots();
+}
+
+function showNoDoctorSelected() {
+  document.getElementById("booking-area").innerHTML = `
+    <div class="empty-box">
+      <i class="fa-solid fa-user-doctor"></i>
+      <h3>Bạn chưa chọn bác sĩ</h3>
+      <p>Hãy chọn một bác sĩ hoặc điều dưỡng trước khi đặt lịch.</p>
+      <a href="dat-kham.html" class="btn btn-primary">Chọn bác sĩ</a>
+    </div>`;
+}
+
 if (bookingUser !== null && bookingUser.role === "bac-si") {
   document.getElementById("booking-area").innerHTML = `
     <div class="empty-box">
@@ -539,48 +581,17 @@ if (bookingUser !== null && bookingUser.role === "bac-si") {
         <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập bằng số điện thoại
       </a>
     </div>`;
-} else if (bookingDoctor === null) {
-  document.getElementById("booking-area").innerHTML = `
-    <div class="empty-box">
-      <i class="fa-solid fa-user-doctor"></i>
-      <h3>Bạn chưa chọn bác sĩ</h3>
-      <p>Hãy chọn một bác sĩ hoặc điều dưỡng trước khi đặt lịch.</p>
-      <a href="dat-kham.html" class="btn btn-primary">Chọn bác sĩ</a>
-    </div>`;
+} else if (bookingDoctor !== null) {
+  initBookingPage(bookingDoctor);
+} else if (typeof loadServerDoctors === "function" && bookingParams.get("id") !== null) {
+  loadServerDoctors().then(function () {
+    const found = findDoctor(bookingParams.get("id"));
+    if (found !== null) {
+      initBookingPage(found);
+    } else {
+      showNoDoctorSelected();
+    }
+  });
 } else {
-  renderDoctorMini(bookingDoctor);
-  renderServices(bookingDoctor);
-  renderDates(bookingDoctor);
-  renderSlots();
-
-  
-  document.getElementById("account-note").innerHTML = `
-    <i class="fa-solid fa-circle-check"></i>
-    <span>Đặt lịch bằng tài khoản <strong>${escapeHTML(bookingUser.phone)}</strong> –
-    HomeCare sẽ gọi xác nhận qua số này.</span>`;
-
-  
-  selectService(getServices(bookingDoctor)[0].id);
-
-  fillSavedData();
-
-  
-  const serviceFromLink = bookingParams.get("dv");
-  if (findService(bookingDoctor, serviceFromLink) !== null) {
-    selectService(serviceFromLink);
-  }
-
-  preselectDateTime(bookingParams.get("ngay"), bookingParams.get("gio"));
-
-  
-  const noteFromLink = bookingParams.get("ghi-chu");
-  if (noteFromLink !== null) {
-    patientNote.value = noteFromLink;
-  }
-
-  updateAddressFields();
-  updateSummary();
-
-  
-  loadServerSlots();
+  showNoDoctorSelected();
 }

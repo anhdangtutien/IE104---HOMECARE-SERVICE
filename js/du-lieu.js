@@ -440,3 +440,52 @@ if (doctorEdits !== null) {
     Object.assign(editedDoctor, doctorEdits);
   }
 }
+
+/* ---------- 7. ĐỒNG BỘ BÁC SĨ TỪ SUPABASE CHO MỌI THIẾT BỊ ---------- */
+let serverDoctorsPromise = null;
+
+function cleanDoctorLabel(text) {
+  return String(text || "").replace(/^(BS\.|ThS\.|ĐD\.)\s*/i, "").trim().toLowerCase();
+}
+
+function mergeServerDoctors(list) {
+  if (Array.isArray(list) === false) {
+    return;
+  }
+  for (const doc of list) {
+    if (!doc || !doc.id || !doc.name) {
+      continue;
+    }
+    const cleanTarget = cleanDoctorLabel(doc.name);
+    const matchedIndex = doctorData.findIndex(function (d) {
+      return Number(d.id) === Number(doc.id) ||
+        (Number(d.id) >= 100 && Number(d.id) < 1000 && cleanDoctorLabel(d.name) === cleanTarget);
+    });
+    if (matchedIndex !== -1) {
+      Object.assign(doctorData[matchedIndex], doc);
+    } else {
+      doctorData.push(doc);
+    }
+  }
+}
+
+function loadServerDoctors() {
+  if (serverDoctorsPromise !== null) {
+    return serverDoctorsPromise;
+  }
+  serverDoctorsPromise = fetch("/api/auth?action=doctors")
+    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (data) {
+      if (data && Array.isArray(data.doctors)) {
+        mergeServerDoctors(data.doctors);
+        writeStorage("homecare_server_doctors", data.doctors);
+      }
+      return doctorData;
+    })
+    .catch(function () {
+      return doctorData;
+    });
+  return serverDoctorsPromise;
+}
+
+mergeServerDoctors(readStorage("homecare_server_doctors", []));

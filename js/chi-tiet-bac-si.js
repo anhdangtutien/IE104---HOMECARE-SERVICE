@@ -14,7 +14,7 @@
 
 /* ---------- 1. ĐỌC ID TRÊN LINK ---------- */
 const profileParams = new URLSearchParams(window.location.search);
-const profileDoctor = findDoctor(profileParams.get("id"));
+let profileDoctor = findDoctor(profileParams.get("id"));
 const viewerUser = getCurrentUser();
 const isDoctorUser = viewerUser !== null && viewerUser.role === "bac-si";
 
@@ -276,8 +276,21 @@ for (const tab of profileTabs) {
 
 
 /* ---------- 8. CHẠY KHI MỞ TRANG ---------- */
-if (profileDoctor === null) {
-  // id sai hoặc thiếu -> báo lỗi, gợi ý quay lại danh sách
+function renderProfilePage(doc) {
+  fillBasicInfo(doc);
+  fillTreatsAndTimeline(doc);
+  fillServiceTable(doc);
+  fillSchedule(doc);
+  fillReviews(doc);
+
+  // Link có dạng ...#lich-lam-viec -> mở sẵn tab lịch làm việc
+  const hashPanel = document.getElementById(window.location.hash.replace("#", ""));
+  if (hashPanel !== null && hashPanel.classList.contains("tab-panel")) {
+    openTab(hashPanel.id);
+  }
+}
+
+function showDoctorNotFound() {
   document.getElementById("doctor-profile").innerHTML = `
     <div class="empty-box">
       <i class="fa-solid fa-user-doctor"></i>
@@ -285,16 +298,28 @@ if (profileDoctor === null) {
       <p>Đường dẫn không đúng hoặc bác sĩ không còn hoạt động.</p>
       <a href="dat-kham.html" class="btn btn-primary">Xem danh sách bác sĩ</a>
     </div>`;
-} else {
-  fillBasicInfo(profileDoctor);
-  fillTreatsAndTimeline(profileDoctor);
-  fillServiceTable(profileDoctor);
-  fillSchedule(profileDoctor);
-  fillReviews(profileDoctor);
+}
 
-  // Link có dạng ...#lich-lam-viec -> mở sẵn tab lịch làm việc
-  const hashPanel = document.getElementById(window.location.hash.replace("#", ""));
-  if (hashPanel !== null && hashPanel.classList.contains("tab-panel")) {
-    openTab(hashPanel.id);
+if (profileDoctor !== null) {
+  renderProfilePage(profileDoctor);
+  if (typeof loadServerDoctors === "function") {
+    loadServerDoctors().then(function () {
+      const updated = findDoctor(profileParams.get("id"));
+      if (updated !== null) {
+        profileDoctor = updated;
+        renderProfilePage(updated);
+      }
+    });
   }
+} else if (typeof loadServerDoctors === "function" && profileParams.get("id") !== null) {
+  loadServerDoctors().then(function () {
+    profileDoctor = findDoctor(profileParams.get("id"));
+    if (profileDoctor !== null) {
+      renderProfilePage(profileDoctor);
+    } else {
+      showDoctorNotFound();
+    }
+  });
+} else {
+  showDoctorNotFound();
 }

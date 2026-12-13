@@ -185,6 +185,7 @@ loginForm.addEventListener("submit", async function (event) {
       phone: serverUser.phone,
       name: serverUser.name || username,
       role: selectedRole,
+      doctorId: serverUser.doctorId || undefined,
       verified: true
     });
 
@@ -513,6 +514,7 @@ async function verifyOtp() {
       phone: otpPhone,
       role: otpRole,
       name: displayName,
+      doctorId: result.user.doctorId || undefined,
       verified: true            // đã xác thực số điện thoại -> được đặt lịch
     });
 

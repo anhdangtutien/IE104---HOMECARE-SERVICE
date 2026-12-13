@@ -246,6 +246,48 @@ function loadRegisteredDoctors() {
 }
 loadRegisteredDoctors();
 
+const DAY_LABELS = ["Chủ nhật", "2", "3", "4", "5", "6", "7"];
+function formatDoctorSchedule(doc) {
+  const days = Array.isArray(doc.workDays) && doc.workDays.length > 0 ? doc.workDays : [1, 2, 3, 4, 5, 6];
+  const nums = days.filter(function (d) { return d !== 0; }).map(function (d) { return DAY_LABELS[d]; });
+  let dayText = nums.length > 0 ? "Thứ " + nums.join(", ") : "";
+  if (days.includes(0)) {
+    dayText = dayText ? dayText + ", Chủ nhật" : "Chủ nhật";
+  }
+  return dayText + " (" + (doc.startTime || "08:00") + " - " + (doc.endTime || "17:00") + ")";
+}
+
+function cleanDoctorLabel(text) {
+  return String(text || "").replace(/^(BS\.|ThS\.|ĐD\.)\s*/i, "").trim().toLowerCase();
+}
+
+function mergeServerDoctorsToList(list) {
+  if (Array.isArray(list) === false) {
+    return;
+  }
+  for (const doc of list) {
+    if (!doc || !doc.id || !doc.name) {
+      continue;
+    }
+    const cardDoc = Object.assign({}, doc, { schedule: formatDoctorSchedule(doc) });
+    const cleanTarget = cleanDoctorLabel(cardDoc.name);
+    const matchedIndex = doctors.findIndex(function (d) {
+      return Number(d.id) === Number(cardDoc.id) ||
+        (Number(d.id) >= 100 && Number(d.id) < 1000 && cleanDoctorLabel(d.name) === cleanTarget);
+    });
+    if (matchedIndex !== -1) {
+      Object.assign(doctors[matchedIndex], cardDoc);
+    } else {
+      doctors.push(cardDoc);
+    }
+  }
+}
+
+try {
+  const cachedServerDocs = JSON.parse(localStorage.getItem("homecare_server_doctors"));
+  mergeServerDoctorsToList(cachedServerDocs);
+} catch (e) {}
+
 
 /* ---------- 2. BIẾN LƯU TRẠNG THÁI HIỆN TẠI ----------
    Mỗi khi người dùng tìm kiếm / đổi tab / đổi trang,
@@ -582,3 +624,16 @@ if (isDoctorUser) {
     hotlineNote.textContent = "Hỗ trợ y bác sĩ 24/7";
   }
 }
+
+// Đồng bộ danh sách bác sĩ mới nhất từ Supabase (hồ sơ hành nghề + lịch làm việc)
+fetch("/api/auth?action=doctors")
+  .then(function (res) { return res.ok ? res.json() : null; })
+  .then(function (data) {
+    if (data && Array.isArray(data.doctors)) {
+      mergeServerDoctorsToList(data.doctors);
+      try { localStorage.setItem("homecare_server_doctors", JSON.stringify(data.doctors)); } catch (e) {}
+      renderSpecialtyOptions();
+      renderDoctors();
+    }
+  })
+  .catch(function () {});

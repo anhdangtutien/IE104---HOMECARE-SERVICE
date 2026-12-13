@@ -92,32 +92,39 @@ const SEARCH_PAGES = [
   { text: "Chính sách hoàn tiền", type: "Hướng dẫn", link: "huong-dan.html#hoan-tien", icon: "fa-solid fa-rotate-left", keywords: "huy lich hoan tien" }
 ];
 
-// Bác sĩ / điều dưỡng (lấy từ du-lieu.js), tìm theo tên, chuyên khoa, bệnh chuyên trị
-const SEARCH_DOCTORS = doctorData.map(function (doctor) {
-  return {
-    text: doctor.name,
-    sub: doctor.specialty,
-    type: doctor.type === "dieu-duong" ? "Điều dưỡng" : "Bác sĩ",
-    link: "chi-tiet-bac-si.html?id=" + doctor.id,
-    icon: doctor.type === "dieu-duong" ? "fa-solid fa-user-nurse" : "fa-solid fa-user-doctor",
-    keywords: doctor.specialty + " " + doctor.treats
-  };
-});
+let SEARCH_DOCTORS = [];
+let SEARCH_SPECIALTIES = [];
 
-// Chuyên khoa (mỗi chuyên khoa 1 dòng, không lặp) -> mở trang Đặt khám đã lọc sẵn
-const SEARCH_SPECIALTIES = [];
-for (const doctor of doctorData) {
-  const exists = SEARCH_SPECIALTIES.some(function (item) { return item.text === doctor.specialty; });
-  if (exists === false) {
-    SEARCH_SPECIALTIES.push({
-      text: doctor.specialty,
-      type: "Chuyên khoa",
-      link: "dat-kham.html?chuyen-khoa=" + encodeURIComponent(doctor.specialty),
-      icon: "fa-solid fa-stethoscope",
-      keywords: ""
-    });
+function buildSearchIndex() {
+  // Bác sĩ / điều dưỡng (lấy từ du-lieu.js), tìm theo tên, chuyên khoa, bệnh chuyên trị
+  SEARCH_DOCTORS = doctorData.map(function (doctor) {
+    return {
+      text: doctor.name,
+      sub: doctor.specialty,
+      type: doctor.type === "dieu-duong" ? "Điều dưỡng" : "Bác sĩ",
+      link: "chi-tiet-bac-si.html?id=" + doctor.id,
+      icon: doctor.type === "dieu-duong" ? "fa-solid fa-user-nurse" : "fa-solid fa-user-doctor",
+      keywords: doctor.specialty + " " + doctor.treats
+    };
+  });
+
+  // Chuyên khoa (mỗi chuyên khoa 1 dòng, không lặp) -> mở trang Đặt khám đã lọc sẵn
+  SEARCH_SPECIALTIES = [];
+  for (const doctor of doctorData) {
+    const exists = SEARCH_SPECIALTIES.some(function (item) { return item.text === doctor.specialty; });
+    if (exists === false) {
+      SEARCH_SPECIALTIES.push({
+        text: doctor.specialty,
+        type: "Chuyên khoa",
+        link: "dat-kham.html?chuyen-khoa=" + encodeURIComponent(doctor.specialty),
+        icon: "fa-solid fa-stethoscope",
+        keywords: ""
+      });
+    }
   }
 }
+
+buildSearchIndex();
 
 // 4.3. Mục có khớp từ khóa không: MỌI từ người dùng gõ đều phải xuất hiện
 function isMatch(item, words) {
@@ -342,6 +349,14 @@ toggleDoctorsButton.addEventListener("click", function () {
 });
 
 renderMoreDoctors();
+
+// Đồng bộ bác sĩ mới đăng ký từ Supabase vào danh sách trang chủ & gợi ý tìm kiếm
+if (typeof loadServerDoctors === "function") {
+  loadServerDoctors().then(function () {
+    buildSearchIndex();
+    renderMoreDoctors();
+  });
+}
 
 // Nếu đang đăng nhập là bác sĩ -> đổi chữ "Đặt khám" / "Đặt lịch" ở khối dịch vụ và danh sách mở rộng
 if (isDoctorUser) {

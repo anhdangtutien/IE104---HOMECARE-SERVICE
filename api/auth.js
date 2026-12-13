@@ -23,14 +23,52 @@ const OTP_LIFETIME = 5 * 60 * 1000;      // mã có hạn 5 phút
 const RESEND_WAIT = 60 * 1000;           // 60 giây mới được gửi lại
 const MAX_ATTEMPTS = 5;                  // nhập sai tối đa 5 lần
 
+// Sinh ID số nguyên cố định (>= 1000) từ UUID để dùng chung giữa mọi thiết bị
+function doctorIdFromUid(uid) {
+  const hex = String(uid || "").replace(/[^0-9a-f]/gi, "").slice(0, 8);
+  const num = hex ? parseInt(hex, 16) : 0;
+  return 1000 + (num % 900000);
+}
+
 // Chỉ trả về những thông tin cần thiết của tài khoản
 function publicUser(user) {
+  const uid = user.id || user.uid;
   return {
-    id: user.id || user.uid,
+    id: uid,
     phone: user.phone,
     role: user.role,
     name: user.name || null,
+    doctorId: user.role === "bac-si" ? doctorIdFromUid(uid) : null,
     profile: user.profile || {}
+  };
+}
+
+// Danh sách công khai cho bệnh nhân xem/đặt lịch (tuyệt đối không trả SĐT hay mật khẩu)
+function publicDoctor(row) {
+  const p = row.profile || {};
+  const rawName = String(row.name || "").trim();
+  const isNurse = p.type === "dieu-duong";
+  const hasTitle = /^(BS\.|ThS\.|ĐD\.)/i.test(rawName);
+  const name = hasTitle ? rawName : (isNurse ? "ĐD. " : "BS. ") + rawName;
+  const words = rawName.split(/\s+/).filter(Boolean);
+  const letter = words.length > 0 ? words[words.length - 1].charAt(0).toUpperCase() : "B";
+  return {
+    id: doctorIdFromUid(row.id),
+    name: name,
+    letter: letter,
+    type: isNurse ? "dieu-duong" : "bac-si",
+    specialty: p.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
+    rating: 5.0,
+    visits: 0,
+    experience: Number.isInteger(p.experience) ? p.experience : 5,
+    workplace: p.workplace || "Phòng khám Đa khoa HomeCare",
+    treats: p.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+    bio: p.bio || "",
+    workDays: Array.isArray(p.workDays) && p.workDays.length > 0 ? p.workDays : [1, 2, 3, 4, 5, 6],
+    startTime: p.startTime || "08:00",
+    endTime: p.endTime || "17:00",
+    price: Number.isInteger(p.price) ? p.price : 300000,
+    area: p.area || "TP. Hồ Chí Minh"
   };
 }
 
@@ -146,6 +184,7 @@ async function register(req, res) {
   }
 
   const password_hash = auth.hashPassword(password);
+  const initialProfile = role === "bac-si" && body.profile ? sanitizeDoctorProfile(body.profile) : {};
   let user;
   try {
     user = await db.insert("users", {
@@ -153,6 +192,7 @@ async function register(req, res) {
       name: name,
       role: role,
       password_hash: password_hash,
+      profile: initialProfile,
       last_login_at: new Date().toISOString()
     });
   } catch (error) {
@@ -251,6 +291,12 @@ function sanitizeDoctorProfile(raw) {
   if ("bio" in raw) {
     clean.bio = String(raw.bio || "").trim().slice(0, 1000);
   }
+  if ("area" in raw) {
+    clean.area = String(raw.area || "").trim().slice(0, 120);
+  }
+  if ("type" in raw) {
+    clean.type = raw.type === "dieu-duong" ? "dieu-duong" : "bac-si";
+  }
   if ("workDays" in raw) {
     if (Array.isArray(raw.workDays) === false) {
       throw new HttpError(400, "Ngày làm việc không hợp lệ");
@@ -305,6 +351,15 @@ const handler = handle(async function (req, res) {
   const action = getQuery(req).get("action");
 
   if (req.method === "GET") {
+    if (action === "doctors") {
+      const rows = await db.select("users", { role: "bac-si" }, { order: "created_at.asc", limit: 100 });
+      const doctors = rows
+        .filter(function (row) { return row.name && String(row.name).trim() !== ""; })
+        .map(publicDoctor);
+      sendJson(res, 200, { doctors: doctors });
+      return;
+    }
+
     const session = auth.getSessionUser(req);
     let userData = null;
     if (session !== null) {
@@ -345,3 +400,5 @@ const handler = handle(async function (req, res) {
 
 module.exports = handler;
 module.exports.sanitizeDoctorProfile = sanitizeDoctorProfile;
+module.exports.doctorIdFromUid = doctorIdFromUid;
+module.exports.publicDoctor = publicDoctor;

@@ -29,6 +29,12 @@ function getLoggedInDoctor() {
   const phone = currentUser.phone || currentUser.username;
   const name = currentUser.name || "";
 
+  // 0. Nếu đã có doctorId chuẩn từ Supabase -> ưu tiên khớp đúng ID này
+  if (currentUser.doctorId) {
+    const byId = findDoctor(currentUser.doctorId);
+    if (byId) return byId;
+  }
+
   // 1. Tìm trong doctorData: ưu tiên khớp đúng SĐT trước, sau đó mới đối chiếu tên
   const foundByPhone = doctorData.find(function (d) {
     return d.phone && d.phone === phone;
@@ -42,7 +48,39 @@ function getLoggedInDoctor() {
   });
   if (found) return found;
 
-  // 2. Tìm trong danh sách tài khoản đã đăng ký vai trò bác sĩ (đánh số từ 100 giống du-lieu.js và dat-kham.js)
+  // 2. Nếu có doctorId chuẩn từ server nhưng chưa có trong doctorData -> tạo nhanh theo hồ sơ cục bộ/tên hiện tại
+  if (currentUser.doctorId) {
+    let localProf = null;
+    try {
+      localProf = JSON.parse(localStorage.getItem("homecare_doctor_profile_" + phone)) ||
+        JSON.parse(localStorage.getItem("homecare_doctor_profile"));
+    } catch (e) {}
+    const docName = (localProf && (!localProf.phone || localProf.phone === phone) && localProf.name) ||
+      (/^(BS\.|ThS\.|ĐD\.)/i.test(name) ? name : "BS. " + (name || "Bác sĩ HomeCare"));
+    const created = {
+      id: Number(currentUser.doctorId),
+      name: docName,
+      letter: getInitial(docName),
+      type: (localProf && localProf.type) || "bac-si",
+      specialty: (localProf && localProf.specialty) || "Nội tổng quát & Đa khoa",
+      rating: 5.0,
+      visits: 0,
+      experience: (localProf && localProf.experience) || 5,
+      workplace: (localProf && localProf.workplace) || "Phòng khám Đa khoa HomeCare",
+      treats: (localProf && localProf.treats) || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+      bio: (localProf && localProf.bio) || "",
+      workDays: (localProf && localProf.workDays) || [1, 2, 3, 4, 5, 6],
+      startTime: (localProf && localProf.startTime) || "08:00",
+      endTime: (localProf && localProf.endTime) || "17:00",
+      price: (localProf && localProf.price) || 300000,
+      area: (localProf && localProf.area) || "TP. Hồ Chí Minh",
+      phone: phone
+    };
+    doctorData.push(created);
+    return created;
+  }
+
+  // 2b. Tìm trong danh sách tài khoản đã đăng ký vai trò bác sĩ (đánh số từ 100 giống du-lieu.js và dat-kham.js)
   let accounts = [];
   try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
   const doctorAccounts = accounts.filter(function (a) { return a.role === "bac-si"; });
@@ -926,6 +964,30 @@ async function loadServerAppointments() {
     return;
   }
 
+  // Đồng bộ doctorId & hồ sơ bác sĩ từ Supabase trước khi lấy danh sách lịch hẹn
+  if (isDoctor) {
+    try {
+      const authData = await callApi("/api/auth");
+      if (authData.user) {
+        if (authData.user.doctorId && currentUser.doctorId !== authData.user.doctorId) {
+          currentUser.doctorId = authData.user.doctorId;
+          writeStorage("homecare_user", currentUser);
+          renderSidebar();
+          renderMenu();
+        }
+        const serverProfile = authData.user.profile;
+        if (serverProfile && Object.keys(serverProfile).length > 0) {
+          saveDoctorEdits(serverProfile, { sync: false });
+          renderSidebar();
+          fillPracticeForm();
+          fillScheduleForm();
+        }
+      }
+    } catch (error) {
+      // bỏ qua nếu chưa đồng bộ được
+    }
+  }
+
   let bookings;
   try {
     const url = isDoctor ? "/api/bookings?doctorId=" + getCurrentDoctorId() : "/api/bookings";
@@ -945,20 +1007,6 @@ async function loadServerAppointments() {
   if (isDoctor) {
     serverDoctorAppointments = fromServer;
     renderDoctorList();
-
-    // Tải hồ sơ hành nghề & lịch làm việc đã lưu trên Supabase (nếu có)
-    try {
-      const authData = await callApi("/api/auth");
-      const serverProfile = authData.user && authData.user.profile;
-      if (serverProfile && Object.keys(serverProfile).length > 0) {
-        saveDoctorEdits(serverProfile, { sync: false });
-        renderSidebar();
-        fillPracticeForm();
-        fillScheduleForm();
-      }
-    } catch (error) {
-      // bỏ qua nếu chưa đồng bộ được
-    }
   } else {
     // Khách hàng: thay các lịch cùng mã trong localStorage bằng bản mới nhất từ database
     const serverCodes = fromServer.map(function (item) { return item.code; });

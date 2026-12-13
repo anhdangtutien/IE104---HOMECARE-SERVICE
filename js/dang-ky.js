@@ -359,13 +359,25 @@ registerForm.addEventListener("submit", async function (event) {
   const city = citySelect && citySelect.selectedIndex > 0 ? citySelect.options[citySelect.selectedIndex].text : "";
   const role = certificateGroup !== null ? "bac-si" : "khach-hang";
 
+  const certBoxes = document.querySelectorAll('input[name="certificate"]:checked');
+  const certificates = Array.from(certBoxes).map(function (c) { return c.value; });
+  const isNurse = certificates.includes("dieu-duong");
+
   // 1. Lưu vào máy chủ / Supabase (nguồn chuẩn duy nhất khi có API)
   let serverRegistered = false;
   try {
     if (typeof callApi === "function") {
+      const registerBody = { phone: phone, password: password, name: fullname, role: role };
+      if (role === "bac-si") {
+        registerBody.profile = {
+          specialty: isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa",
+          area: city || "TP. Hồ Chí Minh",
+          type: isNurse ? "dieu-duong" : "bac-si"
+        };
+      }
       await callApi("/api/auth?action=register", {
         method: "POST",
-        body: { phone: phone, password: password, name: fullname, role: role }
+        body: registerBody
       });
       serverRegistered = true;
     }
@@ -411,10 +423,6 @@ registerForm.addEventListener("submit", async function (event) {
       return;
     }
   }
-
-  const certBoxes = document.querySelectorAll('input[name="certificate"]:checked');
-  const certificates = Array.from(certBoxes).map(function (c) { return c.value; });
-  const isNurse = certificates.includes("dieu-duong");
 
   const newAccount = {
     fullname: fullname,
