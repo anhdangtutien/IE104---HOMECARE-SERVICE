@@ -48,6 +48,8 @@ for (const card of roleCards) {
   radio.addEventListener("change", function () {
     clearError("username-box", "username-error");
     clearError("password-box", "password-error");
+    clearError("otp-phone-box", "otp-phone-error");
+    clearError("otp-code-box", "otp-code-error");
 
     // Bước 1: bỏ chọn tất cả
     for (const otherCard of roleCards) {

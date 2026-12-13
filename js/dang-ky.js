@@ -83,17 +83,6 @@ function checkEmail() {
     return false;
   }
 
-  // Chỉ kiểm tra trùng email trong CÙNG vai trò (1 email vẫn đăng ký được cả Khách hàng lẫn Bác sĩ)
-  let accounts = [];
-  try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-  const emailExists = accounts.some(function (acc) {
-    return acc.role === registerRole && acc.email && acc.email.toLowerCase() === value.toLowerCase();
-  });
-  if (emailExists) {
-    showError(emailInput, "email-error", "Email này đã được đăng ký tài khoản " + registerRoleLabel + ". Vui lòng đăng nhập.");
-    return false;
-  }
-
   clearError(emailInput, "email-error");
   return true;
 }
@@ -108,17 +97,6 @@ function checkPhone() {
 
   if (phonePattern.test(value) === false) {
     showError(phoneInput, "phone-error", "Số điện thoại phải có 10 chữ số");
-    return false;
-  }
-
-  // Chỉ kiểm tra trùng số điện thoại trong CÙNG vai trò
-  let accounts = [];
-  try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-  const phoneFound = accounts.find(function (acc) {
-    return acc.role === registerRole && acc.phone === value;
-  });
-  if (phoneFound) {
-    showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản " + registerRoleLabel + ". Vui lòng đăng nhập.");
     return false;
   }
 
@@ -381,20 +359,25 @@ registerForm.addEventListener("submit", async function (event) {
   const city = citySelect && citySelect.selectedIndex > 0 ? citySelect.options[citySelect.selectedIndex].text : "";
   const role = certificateGroup !== null ? "bac-si" : "khach-hang";
 
-  // 1. Lưu vào máy chủ / Supabase (nếu có API)
+  // 1. Lưu vào máy chủ / Supabase (nguồn chuẩn duy nhất khi có API)
+  let serverRegistered = false;
   try {
     if (typeof callApi === "function") {
       await callApi("/api/auth?action=register", {
         method: "POST",
         body: { phone: phone, password: password, name: fullname, role: role }
       });
+      serverRegistered = true;
     }
   } catch (error) {
-    submitButton.disabled = false;
-    submitButton.textContent = originalText;
-    showError(phoneInput, "phone-error", error.message || "Số điện thoại này đã được đăng ký tài khoản.");
-    phoneInput.scrollIntoView({ behavior: "smooth", block: "center" });
-    return;
+    const isOffline = error.status === 0 || String(error.message).includes("Không tìm thấy máy chủ API");
+    if (isOffline === false) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalText;
+      showError(phoneInput, "phone-error", error.message || "Số điện thoại này đã được đăng ký tài khoản.");
+      phoneInput.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
   }
 
   // 2. Lưu dự phòng vào localStorage
@@ -405,15 +388,28 @@ registerForm.addEventListener("submit", async function (event) {
     accounts = [];
   }
 
-  const phoneExisted = accounts.some(function (acc) {
+  const existingIndex = accounts.findIndex(function (acc) {
     return acc.phone === phone && acc.role === role;
   });
-  if (phoneExisted) {
-    submitButton.disabled = false;
-    submitButton.textContent = originalText;
-    showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản " + registerRoleLabel + ". Vui lòng đăng nhập.");
-    phoneInput.scrollIntoView({ behavior: "smooth", block: "center" });
-    return;
+  const emailExists = accounts.some(function (acc) {
+    return acc.role === role && acc.phone !== phone && acc.email && acc.email.toLowerCase() === email.toLowerCase();
+  });
+
+  if (serverRegistered === false) {
+    if (existingIndex !== -1) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalText;
+      showError(phoneInput, "phone-error", "Số điện thoại này đã được đăng ký tài khoản " + registerRoleLabel + ". Vui lòng đăng nhập.");
+      phoneInput.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    if (emailExists) {
+      submitButton.disabled = false;
+      submitButton.textContent = originalText;
+      showError(emailInput, "email-error", "Email này đã được đăng ký tài khoản " + registerRoleLabel + ". Vui lòng đăng nhập.");
+      emailInput.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
   }
 
   const certBoxes = document.querySelectorAll('input[name="certificate"]:checked');
@@ -434,7 +430,11 @@ registerForm.addEventListener("submit", async function (event) {
     registeredAt: new Date().toISOString()
   };
 
-  accounts.push(newAccount);
+  if (existingIndex !== -1) {
+    accounts[existingIndex] = newAccount;
+  } else {
+    accounts.push(newAccount);
+  }
 
   try {
     localStorage.setItem("homecare_accounts", JSON.stringify(accounts));
