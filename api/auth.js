@@ -25,7 +25,13 @@ const MAX_ATTEMPTS = 5;                  // nhập sai tối đa 5 lần
 
 // Chỉ trả về những thông tin cần thiết của tài khoản
 function publicUser(user) {
-  return { id: user.id || user.uid, phone: user.phone, role: user.role, name: user.name || null };
+  return {
+    id: user.id || user.uid,
+    phone: user.phone,
+    role: user.role,
+    name: user.name || null,
+    profile: user.profile || {}
+  };
 }
 
 async function sendOtp(req, res) {
@@ -204,15 +210,116 @@ async function loginPassword(req, res) {
   sendJson(res, 200, { ok: true, user: publicUser(currentUser) });
 }
 
-module.exports = handle(async function (req, res) {
+function toMinutes(timeText) {
+  const parts = String(timeText || "").split(":");
+  return Number(parts[0]) * 60 + Number(parts[1]);
+}
+
+function sanitizeDoctorProfile(raw) {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new HttpError(400, "Dữ liệu hồ sơ không hợp lệ");
+  }
+  const clean = {};
+
+  if ("specialty" in raw) {
+    const specialty = String(raw.specialty || "").trim().slice(0, 120);
+    if (specialty === "") throw new HttpError(400, "Vui lòng nhập chuyên khoa");
+    clean.specialty = specialty;
+  }
+  if ("workplace" in raw) {
+    const workplace = String(raw.workplace || "").trim().slice(0, 160);
+    if (workplace === "") throw new HttpError(400, "Vui lòng nhập nơi công tác");
+    clean.workplace = workplace;
+  }
+  if ("experience" in raw) {
+    const exp = Number(raw.experience);
+    if (Number.isInteger(exp) === false || exp < 0 || exp > 60) {
+      throw new HttpError(400, "Số năm kinh nghiệm từ 0 đến 60");
+    }
+    clean.experience = exp;
+  }
+  if ("price" in raw) {
+    const price = Number(raw.price);
+    if (Number.isInteger(price) === false || price < 100000 || price > 50000000) {
+      throw new HttpError(400, "Giá khám tối thiểu 100.000đ");
+    }
+    clean.price = price;
+  }
+  if ("treats" in raw) {
+    clean.treats = String(raw.treats || "").trim().slice(0, 300);
+  }
+  if ("bio" in raw) {
+    clean.bio = String(raw.bio || "").trim().slice(0, 1000);
+  }
+  if ("workDays" in raw) {
+    if (Array.isArray(raw.workDays) === false) {
+      throw new HttpError(400, "Ngày làm việc không hợp lệ");
+    }
+    const days = [];
+    for (const d of raw.workDays) {
+      const n = Number(d);
+      if (Number.isInteger(n) && n >= 0 && n <= 6 && days.includes(n) === false) {
+        days.push(n);
+      }
+    }
+    if (days.length === 0) throw new HttpError(400, "Vui lòng chọn ít nhất 1 ngày làm việc");
+    clean.workDays = days;
+  }
+  const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if ("startTime" in raw) {
+    const st = String(raw.startTime || "").trim();
+    if (timePattern.test(st) === false) throw new HttpError(400, "Giờ bắt đầu không hợp lệ");
+    clean.startTime = st;
+  }
+  if ("endTime" in raw) {
+    const et = String(raw.endTime || "").trim();
+    if (timePattern.test(et) === false) throw new HttpError(400, "Giờ kết thúc không hợp lệ");
+    clean.endTime = et;
+  }
+  if (clean.startTime && clean.endTime && toMinutes(clean.endTime) - toMinutes(clean.startTime) < 60) {
+    throw new HttpError(400, "Ca làm việc phải dài ít nhất 1 tiếng");
+  }
+  return clean;
+}
+
+async function updateProfile(req, res) {
+  const session = auth.requireUser(req);
+  if (session.role !== "bac-si") {
+    throw new HttpError(403, "Chỉ tài khoản bác sĩ mới được cập nhật hồ sơ hành nghề");
+  }
+  const body = await readJson(req);
+  const cleanChanges = sanitizeDoctorProfile(body.profile);
+
+  const rows = await db.select("users", { id: session.uid }, { limit: 1 });
+  const existing = rows[0];
+  if (existing === undefined) {
+    throw new HttpError(404, "Không tìm thấy tài khoản bác sĩ");
+  }
+
+  const merged = Object.assign({}, existing.profile || {}, cleanChanges);
+  await db.update("users", { id: session.uid }, { profile: merged });
+  sendJson(res, 200, { ok: true, profile: merged });
+}
+
+const handler = handle(async function (req, res) {
   const action = getQuery(req).get("action");
 
   if (req.method === "GET") {
     const session = auth.getSessionUser(req);
+    let userData = null;
+    if (session !== null) {
+      const rows = await db.select("users", { id: session.uid }, { limit: 1 });
+      userData = publicUser(rows[0] || session);
+    }
     sendJson(res, 200, {
-      user: session === null ? null : publicUser(session),
+      user: userData,
       config: { otpDemo: auth.OTP_DEMO, storage: db.storageName, vnpay: vnpay.isConfigured() }
     });
+    return;
+  }
+
+  if (req.method === "PATCH") {
+    await updateProfile(req, res);
     return;
   }
 
@@ -235,3 +342,6 @@ module.exports = handle(async function (req, res) {
     throw new HttpError(400, "Tham số action không hợp lệ");
   }
 });
+
+module.exports = handler;
+module.exports.sanitizeDoctorProfile = sanitizeDoctorProfile;

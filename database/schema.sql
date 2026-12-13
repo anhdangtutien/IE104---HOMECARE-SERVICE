@@ -17,6 +17,7 @@ create table if not exists public.users (
   role          text not null default 'khach-hang'
                 check (role in ('khach-hang', 'bac-si')),
   password_hash text,                                     -- bản băm mật khẩu (HMAC-SHA256)
+  profile       jsonb not null default '{}'::jsonb,       -- hồ sơ hành nghề & lịch làm việc (bác sĩ)
   created_at    timestamptz not null default now(),
   last_login_at timestamptz,
   unique (phone, role)                                    -- 1 SĐT có thể đăng ký 1 tài khoản Khách hàng và 1 tài khoản Bác sĩ

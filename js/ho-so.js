@@ -763,8 +763,8 @@ function fillPracticeForm() {
   document.getElementById("public-profile-link").href = "chi-tiet-bac-si.html?id=" + currentDocId;
 }
 
-// Lưu phần bác sĩ đã sửa. du-lieu.js sẽ đọc lại và áp dụng ở mọi trang
-function saveDoctorEdits(changes) {
+// Lưu phần bác sĩ đã sửa. du-lieu.js sẽ đọc lại ở trình duyệt và đồng bộ lên Supabase
+function saveDoctorEdits(changes, options) {
   const currentDocId = getCurrentDoctorId();
   const currentPhone = (currentUser && (currentUser.phone || currentUser.username)) || "";
   const docKey = currentPhone ? "homecare_doctor_profile_" + currentPhone : "homecare_doctor_profile";
@@ -786,6 +786,12 @@ function saveDoctorEdits(changes) {
   writeStorage("homecare_doctor_profile", edits);
   if (doctor) {
     Object.assign(doctor, changes);                      // cập nhật luôn dữ liệu đang dùng
+  }
+
+  if ((!options || options.sync !== false) && isVerifiedUser(currentUser)) {
+    callApi("/api/auth", { method: "PATCH", body: { profile: changes } }).catch(function (error) {
+      console.warn("Đồng bộ hồ sơ lên Supabase:", error.message);
+    });
   }
 }
 
@@ -939,6 +945,20 @@ async function loadServerAppointments() {
   if (isDoctor) {
     serverDoctorAppointments = fromServer;
     renderDoctorList();
+
+    // Tải hồ sơ hành nghề & lịch làm việc đã lưu trên Supabase (nếu có)
+    try {
+      const authData = await callApi("/api/auth");
+      const serverProfile = authData.user && authData.user.profile;
+      if (serverProfile && Object.keys(serverProfile).length > 0) {
+        saveDoctorEdits(serverProfile, { sync: false });
+        renderSidebar();
+        fillPracticeForm();
+        fillScheduleForm();
+      }
+    } catch (error) {
+      // bỏ qua nếu chưa đồng bộ được
+    }
   } else {
     // Khách hàng: thay các lịch cùng mã trong localStorage bằng bản mới nhất từ database
     const serverCodes = fromServer.map(function (item) { return item.code; });
