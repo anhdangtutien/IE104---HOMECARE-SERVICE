@@ -484,10 +484,11 @@ accountMenu.addEventListener("click", function (event) {
 
 /* ---------- 6. Ô THỐNG KÊ ---------- */
 function statCard(icon, value, label) {
+  const valueClass = String(value).length >= 11 ? ' class="stat-value-long"' : "";
   return `
     <div class="stat-card">
       <span class="stat-icon"><i class="${icon}"></i></span>
-      <div><strong>${value}</strong><small>${label}</small></div>
+      <div><strong${valueClass}>${value}</strong><small>${label}</small></div>
     </div>`;
 }
 
