@@ -382,7 +382,9 @@ registerForm.addEventListener("submit", async function (event) {
       serverRegistered = true;
     }
   } catch (error) {
-    const isOffline = error.status === 0 || String(error.message).includes("Không tìm thấy máy chủ API");
+    // Chỉ khi trang chạy không kèm máy chủ API (Live Server) mới đăng ký tạm ở trình duyệt.
+    // Máy chủ từ chối (trùng số...) hoặc mất mạng -> báo lỗi, không tạo tài khoản "ảo"
+    const isOffline = error.noServer === true;
     if (isOffline === false) {
       submitButton.disabled = false;
       submitButton.textContent = originalText;
@@ -425,10 +427,12 @@ registerForm.addEventListener("submit", async function (event) {
   }
 
   const newAccount = {
+    server: serverRegistered,     // true = tài khoản nằm trên máy chủ (máy chủ là nguồn chuẩn)
     fullname: fullname,
     email: email,
     phone: phone,
-    password: password,
+    // Tài khoản trên máy chủ: không lưu mật khẩu ở trình duyệt (máy chủ giữ bản băm)
+    password: serverRegistered ? undefined : password,
     birthday: birthday,
     gender: gender,
     street: city,
@@ -460,16 +464,16 @@ registerForm.addEventListener("submit", async function (event) {
       localStorage.setItem("homecare_profile_" + phone, JSON.stringify(custProf));
       localStorage.setItem("homecare_profile", JSON.stringify(custProf));
     } else if (role === "bac-si") {
+      // Chỉ lưu những gì bác sĩ đã khai lúc đăng ký. Nơi công tác, số năm kinh nghiệm, giá khám
+      // do bác sĩ tự điền sau ở mục Hồ sơ hành nghề (không tự điền thay). v: 2 = kiểu bản lưu mới (js/du-lieu.js)
       const docProf = {
+        v: 2,
         fullname: fullname,
-        name: (fullname.startsWith("BS") || fullname.startsWith("ThS") || isNurse ? "" : "BS. ") + fullname,
+        name: /^(BS\.|ThS\.|TS\.|ĐD\.)/i.test(fullname) ? fullname : (isNurse ? "ĐD. " : "BS. ") + fullname,
         phone: phone,
         email: email,
+        type: isNurse ? "dieu-duong" : "bac-si",
         specialty: newAccount.specialty,
-        workplace: "Bệnh viện Đa khoa HomeCare",
-        experience: 5,
-        price: 300000,
-        treats: "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
         area: city || "TP. Hồ Chí Minh"
       };
       localStorage.setItem("homecare_doctor_profile_" + phone, JSON.stringify(docProf));
@@ -487,8 +491,10 @@ registerForm.addEventListener("submit", async function (event) {
   showPopup({
     type: "success",
     title: "Đăng ký thành công",
+    // Bản demo chưa có bước duyệt thủ công nên hồ sơ bác sĩ được duyệt ngay (nói rõ để không gây hiểu nhầm)
     message: role === "bac-si"
-      ? "Hồ sơ của bạn đang chờ HomeCare duyệt trong 1–3 ngày làm việc. Sau khi được duyệt, bạn đăng nhập với vai trò Bác sĩ."
+      ? "Hồ sơ của bạn đang chờ HomeCare duyệt trong 1–3 ngày làm việc. Ở bản demo, hồ sơ được duyệt ngay: " +
+        "bạn đăng nhập với vai trò Bác sĩ và điền Hồ sơ hành nghề để bệnh nhân tìm thấy bạn."
       : "Chào mừng bạn đến với HomeCare.",
     confirmText: "OK"
   }).then(function () {

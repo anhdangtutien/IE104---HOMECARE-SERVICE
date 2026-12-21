@@ -1,7 +1,7 @@
 /* =========================================================
    DANG-NHAP.JS - XỬ LÝ TRANG ĐĂNG NHẬP
    Người phụ trách: THÀNH VIÊN 3
-   Cần nạp js/api.js trước file này.
+   Cần nạp js/du-lieu.js và js/api.js trước file này.
 
    Chức năng:
    1. Chọn vai trò Khách hàng / Bác sĩ (đổi màu thẻ được chọn)
@@ -147,9 +147,12 @@ loginForm.addEventListener("submit", async function (event) {
   const password = passwordInput.value;
   let isValid = true;       // giả sử ban đầu là hợp lệ
 
-  // Kiểm tra tên đăng nhập
+  // Kiểm tra số điện thoại: đúng 10 hoặc 11 chữ số (giống cách đăng nhập OTP)
   if (username === "") {
-    showError("username-box", "username-error", "Vui lòng nhập số điện thoại hoặc tên đăng nhập");
+    showError("username-box", "username-error", "Vui lòng nhập số điện thoại");
+    isValid = false;
+  } else if (/^\d{10,11}$/.test(username) === false) {
+    showError("username-box", "username-error", "Số điện thoại phải gồm đúng 10 hoặc 11 chữ số");
     isValid = false;
   } else {
     clearError("username-box", "username-error");
@@ -172,20 +175,16 @@ loginForm.addEventListener("submit", async function (event) {
   }
 
   const selectedRole = getSelectedRole();
-  let roleName = selectedRole === "bac-si" ? "Bác sĩ" : "Khách hàng";
 
-  // 1. Thử xác thực trực tiếp qua Backend Supabase
-  let serverLoggedIn = false;
+  // 1. Đăng nhập qua máy chủ (nguồn chuẩn khi có API)
   let serverUser = null;
+  let hasServer = true;
   try {
-    if (typeof callApi === "function") {
-      const res = await callApi("/api/auth?action=login-password", {
-        method: "POST",
-        body: { username: username, password: password, role: selectedRole }
-      });
-      serverLoggedIn = true;
-      serverUser = res.user;
-    }
+    const res = await callApi("/api/auth?action=login-password", {
+      method: "POST",
+      body: { username: username, password: password, role: selectedRole }
+    });
+    serverUser = res.user;
   } catch (apiError) {
     if (apiError.status === 400) {
       if (apiError.message.includes("mật khẩu") || apiError.message.includes("Mật khẩu")) {
@@ -195,92 +194,32 @@ loginForm.addEventListener("submit", async function (event) {
       }
       return;
     }
+    // Không có máy chủ API (mở bằng Live Server) -> dùng tài khoản lưu ở trình duyệt bên dưới.
+    // Lỗi khác (máy chủ đang hỏng, mất mạng giữa chừng) -> báo lỗi, không đăng nhập "tạm"
+    hasServer = apiError.noServer !== true;
+    if (hasServer) {
+      showError("username-box", "username-error", apiError.message);
+      return;
+    }
   }
 
-  if (serverLoggedIn && serverUser) {
-    saveUser({
-      username: serverUser.phone,
-      phone: serverUser.phone,
-      name: serverUser.name || username,
-      role: selectedRole,
-      doctorId: serverUser.doctorId || undefined,
-      verified: true
-    });
-
-    // Đồng bộ vào hồ sơ cá nhân theo đúng vai trò đang đăng nhập
-    if (selectedRole === "khach-hang") {
-      let accounts = [];
-      try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-      const acc = accounts.find(function (a) { return a.phone === serverUser.phone && a.role === "khach-hang"; });
-      const profileKey = "homecare_profile_" + serverUser.phone;
-      let currentProf = {};
-      try { currentProf = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch (e) {}
-      const newProf = {
-        name: serverUser.name || (acc ? acc.fullname : "") || currentProf.name || "Khách hàng " + serverUser.phone.slice(-4),
-        phone: serverUser.phone,
-        email: (acc ? acc.email : "") || currentProf.email || "",
-        birthday: (acc ? acc.birthday : "") || currentProf.birthday || "",
-        gender: (acc ? acc.gender : "") || currentProf.gender || "",
-        ward: currentProf.ward || "",
-        street: (acc ? acc.street : "") || currentProf.street || ""
-      };
-      localStorage.setItem(profileKey, JSON.stringify(newProf));
-      localStorage.setItem("homecare_profile", JSON.stringify(newProf));
-    } else if (selectedRole === "bac-si") {
-      let accounts = [];
-      try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-      const acc = accounts.find(function (a) { return a.phone === serverUser.phone && a.role === "bac-si"; });
-      const docKey = "homecare_doctor_profile_" + serverUser.phone;
-      let currentDoc = {};
-      try { currentDoc = JSON.parse(localStorage.getItem(docKey)) || {}; } catch (e) {}
-      const isNurse = acc && Array.isArray(acc.certificates) && acc.certificates.includes("dieu-duong");
-      const docFullName = serverUser.name || (acc ? acc.fullname : "") || currentDoc.fullname || "Bác sĩ HomeCare";
-      const newDoc = {
-        fullname: docFullName,
-        name: (docFullName.startsWith("BS") || docFullName.startsWith("ThS") || isNurse ? "" : "BS. ") + docFullName,
-        phone: serverUser.phone,
-        email: (acc ? acc.email : "") || currentDoc.email || "",
-        specialty: (acc && acc.specialty) || currentDoc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
-        workplace: currentDoc.workplace || "Bệnh viện Đa khoa HomeCare",
-        experience: currentDoc.experience || 5,
-        price: currentDoc.price || 300000,
-        treats: currentDoc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
-        area: (acc && acc.street) || currentDoc.area || "TP. Hồ Chí Minh"
-      };
-      localStorage.setItem(docKey, JSON.stringify(newDoc));
-      localStorage.setItem("homecare_doctor_profile", JSON.stringify(newDoc));
-    }
-
+  if (serverUser !== null) {
+    rememberLogin(serverUser, true);
     finishLogin(selectedRole);
     return;
   }
 
-  // 2. Dự phòng kiểm tra qua localStorage (nếu offline hoặc chạy tĩnh)
-  let accounts = [];
-  try {
-    accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || [];
-  } catch (e) {
-    accounts = [];
-  }
-
-  const defaultAccounts = [
-    { phone: "0912345678", email: "khachhang@gmail.com", fullname: "Nguyễn Văn A", password: "password123", role: "khach-hang" },
-    { phone: "0901234567", email: "bacsi@gmail.com", fullname: "ThS.BS Trần Ngọc T", password: "password123", role: "bac-si" }
-  ];
-
-  // 1. Tìm tất cả tài khoản trùng số điện thoại hoặc email
-  const allMatched = accounts.filter(function (acc) {
-    return acc.phone === username || (acc.email && acc.email.toLowerCase() === username.toLowerCase());
-  }).concat(defaultAccounts.filter(function (acc) {
-    return acc.phone === username || (acc.email && acc.email.toLowerCase() === username.toLowerCase());
-  }));
+  // 2. Không có máy chủ: kiểm tra với tài khoản đã đăng ký trên trình duyệt này + tài khoản dùng thử
+  const allMatched = readAccounts().concat(getDemoAccounts()).filter(function (acc) {
+    return acc.phone === username;
+  });
 
   if (allMatched.length === 0) {
-    showError("username-box", "username-error", "Tài khoản (SĐT/Email) chưa được đăng ký trong hệ thống");
+    showError("username-box", "username-error", "Số điện thoại này chưa được đăng ký trong hệ thống");
     return;
   }
 
-  // 2. Tìm tài khoản có vai trò khớp với vai trò đang chọn để đăng nhập
+  // Tài khoản có vai trò khớp với vai trò đang chọn
   const matched = allMatched.find(function (acc) {
     return acc.role === selectedRole;
   });
@@ -297,57 +236,100 @@ loginForm.addEventListener("submit", async function (event) {
     return;
   }
 
-  saveUser({
-    username: matched.phone || username,
-    phone: matched.phone || username,
-    email: matched.email || undefined,
-    name: matched.fullname,
+  rememberLogin({
+    phone: matched.phone,
     role: selectedRole,
-    verified: true
-  });
-
-  // Đồng bộ vào hồ sơ cá nhân theo đúng vai trò đang đăng nhập
-  if (selectedRole === "khach-hang") {
-    const userPhone = matched.phone || username;
-    const profileKey = "homecare_profile_" + userPhone;
-    let currentProf = {};
-    try { currentProf = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch (e) {}
-    const newProf = {
-      name: matched.fullname || currentProf.name || "Khách hàng " + userPhone.slice(-4),
-      phone: userPhone,
-      email: matched.email || currentProf.email || "",
-      birthday: matched.birthday || currentProf.birthday || "",
-      gender: matched.gender || currentProf.gender || "",
-      ward: currentProf.ward || "",
-      street: matched.street || currentProf.street || ""
-    };
-    localStorage.setItem(profileKey, JSON.stringify(newProf));
-    localStorage.setItem("homecare_profile", JSON.stringify(newProf));
-  } else if (selectedRole === "bac-si") {
-    const docPhone = matched.phone || username;
-    const docKey = "homecare_doctor_profile_" + docPhone;
-    let currentDoc = {};
-    try { currentDoc = JSON.parse(localStorage.getItem(docKey)) || {}; } catch (e) {}
-    const isNurse = Array.isArray(matched.certificates) && matched.certificates.includes("dieu-duong");
-    const docFullName = matched.fullname || currentDoc.fullname || "Minh Triết";
-    const newDoc = {
-      fullname: docFullName,
-      name: (docFullName.startsWith("BS") || docFullName.startsWith("ThS") || isNurse ? "" : "BS. ") + docFullName,
-      phone: docPhone,
-      email: matched.email || currentDoc.email || "",
-      specialty: matched.specialty || currentDoc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
-      workplace: currentDoc.workplace || "Bệnh viện Đa khoa HomeCare",
-      experience: currentDoc.experience || 5,
-      price: currentDoc.price || 300000,
-      treats: currentDoc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
-      area: matched.street || currentDoc.area || "TP. Hồ Chí Minh"
-    };
-    localStorage.setItem(docKey, JSON.stringify(newDoc));
-    localStorage.setItem("homecare_doctor_profile", JSON.stringify(newDoc));
-  }
-
+    name: matched.fullname,
+    doctorId: matched.doctorId
+  }, false);
   finishLogin(selectedRole);
 });
+
+
+/* ---------- 6b. GHI NHỚ TÀI KHOẢN VỪA ĐĂNG NHẬP ----------
+   account : { phone, role, name, doctorId, profile, profileComplete }
+             (máy chủ trả về; hoặc tài khoản lưu ở trình duyệt khi không có máy chủ)
+   Việc làm:
+   - Chép thông tin vào hồ sơ ở trình duyệt để trang hồ sơ, trang đặt lịch điền sẵn.
+   - Lưu "homecare_user" để header và các trang khác biết ai đang đăng nhập.
+   Không tự điền nơi công tác, số năm kinh nghiệm, giá khám cho bác sĩ: các mục đó
+   lấy từ dữ liệu bác sĩ mẫu hoặc do bác sĩ tự nhập ở Hồ sơ hành nghề. */
+
+// Tài khoản dùng thử khi không có máy chủ: khách hàng mẫu + 12 bác sĩ mẫu (js/du-lieu.js)
+function getDemoAccounts() {
+  const list = [
+    { phone: DEMO_CUSTOMER_PHONE, email: "khachhang@gmail.com", fullname: "Nguyễn Văn A", password: DEMO_PASSWORD, role: "khach-hang" }
+  ];
+  for (const doctor of doctorData) {
+    if (isSampleDoctor(doctor)) {
+      list.push({ phone: doctor.phone, fullname: doctor.name, password: DEMO_PASSWORD, role: "bac-si", doctorId: doctor.id });
+    }
+  }
+  return list;
+}
+
+function rememberLogin(account, isVerified) {
+  const phone = account.phone;
+  const role = account.role;
+  const registered = readAccounts().find(function (acc) { return acc.phone === phone && acc.role === role; });
+  let displayName = account.name || (registered ? registered.fullname : "") || "";
+
+  if (role === "bac-si") {
+    const docKey = "homecare_doctor_profile_" + phone;
+    const saved = readDoctorProfile(docKey) || {};
+    const serverProfile = account.profile || {};
+    const isNurse = serverProfile.type === "dieu-duong" || saved.type === "dieu-duong" ||
+      (registered !== undefined && Array.isArray(registered.certificates) && registered.certificates.includes("dieu-duong"));
+    const fullname = displayName || saved.fullname || "Bác sĩ HomeCare";
+    displayName = /^(BS\.|ThS\.|TS\.|ĐD\.)/i.test(fullname) ? fullname : (isNurse ? "ĐD. " : "BS. ") + fullname;
+
+    // Có máy chủ: phần bác sĩ đã sửa lấy theo máy chủ. Không có máy chủ: giữ phần đã lưu ở trình duyệt
+    const localProfile = isVerified ? {} : Object.assign({}, saved);
+    Object.assign(localProfile, {
+      v: DOCTOR_PROFILE_VERSION,
+      id: account.doctorId || saved.id,
+      fullname: fullname,
+      name: displayName,
+      phone: phone,
+      email: (registered && registered.email) || saved.email || "",
+      type: isNurse ? "dieu-duong" : "bac-si"
+    });
+    if (isSampleDoctor({ id: localProfile.id }) === false) {
+      // Bác sĩ tự đăng ký: chuyên khoa theo loại chứng chỉ, khu vực theo tỉnh/thành đã chọn lúc đăng ký
+      localProfile.specialty = localProfile.specialty || (registered && registered.specialty) || saved.specialty ||
+        (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa");
+      localProfile.area = localProfile.area || (registered && registered.street) || saved.area || "TP. Hồ Chí Minh";
+    }
+    applyDoctorEdits(localProfile, serverProfile);
+    writeStorage(docKey, localProfile);
+    writeStorage("homecare_doctor_profile", localProfile);
+  } else {
+    const profileKey = "homecare_profile_" + phone;
+    const saved = readStorage(profileKey, null) || {};
+    displayName = displayName || saved.name || "Khách hàng " + phone.slice(-4);
+    const profile = {
+      name: displayName,
+      phone: phone,
+      email: (registered && registered.email) || saved.email || "",
+      birthday: (registered && registered.birthday) || saved.birthday || "",
+      gender: (registered && registered.gender) || saved.gender || "",
+      ward: saved.ward || "",
+      street: (registered && registered.street) || saved.street || ""
+    };
+    writeStorage(profileKey, profile);
+    writeStorage("homecare_profile", profile);
+  }
+
+  saveUser({
+    username: phone,
+    phone: phone,
+    role: role,
+    name: displayName,
+    doctorId: account.doctorId || undefined,
+    profileComplete: account.profileComplete,
+    verified: true            // đã đăng nhập -> được đặt lịch
+  });
+}
 
 
 /* ---------- 7. ĐANG GÕ -> XÓA LỖI CỦA Ô ĐÓ ---------- */
@@ -396,6 +378,7 @@ function keepDigits(input) {
 }
 keepDigits(otpPhoneInput);
 keepDigits(otpCodeInput);
+keepDigits(usernameInput);      // ô số điện thoại của cách đăng nhập bằng mật khẩu
 
 // Đếm ngược "Gửi lại (60s)"
 function startCountdown(seconds) {
@@ -434,7 +417,9 @@ async function sendOtp() {
 
   setLoading(true, "Đang gửi mã...");
   try {
-    const result = await callApi("/api/auth?action=send-otp", { method: "POST", body: { phone: phone } });
+    // Gửi kèm vai trò: vai trò Bác sĩ thì số điện thoại phải đăng ký hồ sơ bác sĩ trước,
+    // máy chủ báo ngay ở bước này (chưa đăng ký thì không gửi mã)
+    const result = await callApi("/api/auth?action=send-otp", { method: "POST", body: { phone: phone, role: getSelectedRole() } });
 
     otpSent = true;
     sentPhone = phone;
@@ -477,64 +462,8 @@ async function verifyOtp() {
       body: { phone: sentPhone, code: code, role: getSelectedRole() }
     });
 
-    const otpPhone = result.user.phone;
-    const otpRole = result.user.role;
-    let accounts = [];
-    try { accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || []; } catch (e) {}
-    const acc = accounts.find(function (a) { return a.phone === otpPhone && a.role === otpRole; });
-
-    let displayName = result.user.name || (acc ? acc.fullname : "") || "";
-    if (otpRole === "bac-si") {
-      const docKey = "homecare_doctor_profile_" + otpPhone;
-      let currentDoc = {};
-      try { currentDoc = JSON.parse(localStorage.getItem(docKey)) || {}; } catch (e) {}
-      const isNurse = acc && Array.isArray(acc.certificates) && acc.certificates.includes("dieu-duong");
-      const docFullName = displayName || currentDoc.fullname || "Bác sĩ HomeCare";
-      const doctorDisplayName = (docFullName.startsWith("BS") || docFullName.startsWith("ThS") || isNurse ? "" : "BS. ") + docFullName;
-      const newDoc = {
-        fullname: docFullName,
-        name: doctorDisplayName,
-        phone: otpPhone,
-        email: (acc ? acc.email : "") || currentDoc.email || "",
-        specialty: (acc && acc.specialty) || currentDoc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
-        workplace: currentDoc.workplace || "Bệnh viện Đa khoa HomeCare",
-        experience: currentDoc.experience || 5,
-        price: currentDoc.price || 300000,
-        treats: currentDoc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
-        area: (acc && acc.street) || currentDoc.area || "TP. Hồ Chí Minh"
-      };
-      localStorage.setItem(docKey, JSON.stringify(newDoc));
-      localStorage.setItem("homecare_doctor_profile", JSON.stringify(newDoc));
-      displayName = doctorDisplayName;
-    } else {
-      const profileKey = "homecare_profile_" + otpPhone;
-      let currentProf = {};
-      try { currentProf = JSON.parse(localStorage.getItem(profileKey)) || {}; } catch (e) {}
-      const customerName = displayName || currentProf.name || "Khách hàng " + otpPhone.slice(-4);
-      const newProf = {
-        name: customerName,
-        phone: otpPhone,
-        email: (acc ? acc.email : "") || currentProf.email || "",
-        birthday: (acc ? acc.birthday : "") || currentProf.birthday || "",
-        gender: (acc ? acc.gender : "") || currentProf.gender || "",
-        ward: currentProf.ward || "",
-        street: (acc ? acc.street : "") || currentProf.street || ""
-      };
-      localStorage.setItem(profileKey, JSON.stringify(newProf));
-      localStorage.setItem("homecare_profile", JSON.stringify(newProf));
-      displayName = customerName;
-    }
-
-    saveUser({
-      username: otpPhone,
-      phone: otpPhone,
-      role: otpRole,
-      name: displayName,
-      doctorId: result.user.doctorId || undefined,
-      verified: true            // đã xác thực số điện thoại -> được đặt lịch
-    });
-
-    finishLogin(otpRole);
+    rememberLogin(result.user, true);
+    finishLogin(result.user.role);
   } catch (error) {
     setLoading(false, "Xác nhận đăng nhập");
     showError("otp-code-box", "otp-code-error", error.message);
@@ -582,7 +511,8 @@ otpCodeInput.addEventListener("input", function () {
 const loginReasons = {
   "dat-lich": "Vui lòng đăng nhập bằng số điện thoại để đặt lịch khám.",
   "otp": "Đặt lịch khám cần xác thực số điện thoại bằng mã OTP.",
-  "het-phien": "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại."
+  "het-phien": "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.",
+  "chua-dang-ky": "Tài khoản bác sĩ này chưa đăng ký hồ sơ. Vui lòng bấm \"Đăng ký ngay\" để đăng ký hồ sơ bác sĩ."
 };
 const reason = new URLSearchParams(window.location.search).get("ly-do");
 if (loginReasons[reason] !== undefined) {

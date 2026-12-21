@@ -18,15 +18,34 @@
 /* ---------- 1. ĐỌC ĐƠN TẠM ---------- */
 const payUser = getCurrentUser();
 const isDoctorUser = payUser !== null && payUser.role === "bac-si";
-const pendingBooking = readStorage("homecare_pending", null);
+// Đơn tạm phải là của CHÍNH tài khoản đang đăng nhập. Đơn của tài khoản khác dùng chung
+// trình duyệt (hoặc đơn làm dở trước khi đăng xuất) thì coi như chưa có đơn
+let pendingBooking = readStorage("homecare_pending", null);
+if (pendingBooking !== null && (payUser === null || pendingBooking.accountPhone !== payUser.phone)) {
+  pendingBooking = null;
+}
 
 let payDoctor = null;
 let payService = null;
-if (pendingBooking !== null) {
-  payDoctor = findDoctor(pendingBooking.doctorId);
-  if (payDoctor !== null) {
-    // Chỉ nhận các gói đang mở đặt lịch. Đơn tạm còn giữ gói cũ đã ngừng -> coi như chưa có đơn
-    payService = findBookableService(payDoctor, pendingBooking.serviceId);
+
+// Tìm bác sĩ + gói dịch vụ của đơn tạm, và lấy lại giá mới nhất
+// (bác sĩ có thể vừa đổi giá khám sau khi khách chọn xong ở trang đặt lịch)
+function resolvePending() {
+  payDoctor = null;
+  payService = null;
+  if (pendingBooking === null) {
+    return;
+  }
+  const doctor = findDoctor(pendingBooking.doctorId);
+  if (doctor === null || doctor.draft === true) {
+    return;
+  }
+  payDoctor = doctor;
+  // Chỉ nhận các gói đang mở đặt lịch. Đơn tạm còn giữ gói cũ đã ngừng -> coi như chưa có đơn
+  payService = findBookableService(payDoctor, pendingBooking.serviceId);
+  if (payService !== null) {
+    pendingBooking.servicePrice = payService.price;
+    pendingBooking.travelFee = isHomeService(payService) ? TRAVEL_FEE : 0;
   }
 }
 
@@ -299,9 +318,6 @@ paymentForm.addEventListener("submit", async function (event) {
       method: "POST",
       body: {
         doctorId: pendingBooking.doctorId,
-        doctorName: payDoctor ? payDoctor.name : undefined,
-        doctorPrice: payDoctor ? payDoctor.price : undefined,
-        doctorType: payDoctor ? payDoctor.type : undefined,
         serviceId: pendingBooking.serviceId,
         date: pendingBooking.date,
         time: pendingBooking.time,
@@ -500,20 +516,16 @@ if (isDoctorUser) {
       <p>Dữ liệu VNPay trả về sai chữ ký hoặc sai số tiền. Lịch hẹn chưa được cập nhật.</p>
       <a href="ho-so.html#lich-hen" class="btn btn-primary">Xem lịch hẹn của tôi</a>
     </div>`;
-} else if (pendingBooking !== null && (payDoctor === null || payService === null) && typeof loadServerDoctors === "function") {
+} else if (pendingBooking === null) {
+  showEmptyPending();
+} else {
+  // Chờ danh sách bác sĩ mới nhất từ máy chủ để số tiền hiện ra đúng bằng số máy chủ sẽ tính
   loadServerDoctors().then(function () {
-    payDoctor = findDoctor(pendingBooking.doctorId);
-    if (payDoctor !== null) {
-      payService = findBookableService(payDoctor, pendingBooking.serviceId);
-    }
+    resolvePending();
     if (payDoctor !== null && payService !== null) {
       initPaymentPage();
     } else {
       showEmptyPending();
     }
   });
-} else if (pendingBooking === null || payDoctor === null || payService === null) {
-  showEmptyPending();
-} else {
-  initPaymentPage();
 }

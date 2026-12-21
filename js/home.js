@@ -97,7 +97,7 @@ let SEARCH_SPECIALTIES = [];
 
 function buildSearchIndex() {
   // Bác sĩ / điều dưỡng (lấy từ du-lieu.js), tìm theo tên, chuyên khoa, bệnh chuyên trị
-  SEARCH_DOCTORS = doctorData.map(function (doctor) {
+  SEARCH_DOCTORS = doctorData.filter(function (doctor) { return doctor.draft !== true; }).map(function (doctor) {
     return {
       text: doctor.name,
       sub: doctor.specialty,
@@ -317,8 +317,18 @@ function renderMoreDoctors() {
   }
 
   let html = "";
+  // 4 thẻ tiêu biểu viết sẵn trong HTML: cập nhật số lượt khám cho khớp trang hồ sơ bác sĩ
+  for (const card of doctorCards) {
+    const featured = findDoctor(card.dataset.id);
+    const visitsText = card.querySelector(".doctor-visits");
+    if (featured !== null && visitsText !== null) {
+      visitsText.innerHTML = `<i class="fa-solid fa-user-check"></i> ${getDoctorVisits(featured)} lượt khám`;
+    }
+  }
+
   for (const doctor of doctorData) {
-    if (featuredIds.includes(doctor.id)) {
+    // draft: hồ sơ bác sĩ chưa hoàn tất, chưa hiện cho bệnh nhân
+    if (featuredIds.includes(doctor.id) || doctor.draft === true) {
       continue;
     }
     // escapeHTML (du-lieu.js): tên / chuyên khoa có thể do bác sĩ tự sửa ở trang hồ sơ
@@ -327,7 +337,7 @@ function renderMoreDoctors() {
         <div class="avatar">${escapeHTML(doctor.letter)}</div>
         <h3>${escapeHTML(doctor.name)}</h3>
         <p class="doctor-specialty">${escapeHTML(doctor.specialty)}</p>
-        <p class="doctor-visits"><i class="fa-solid fa-user-check"></i> ${doctor.visits} lượt khám</p>
+        <p class="doctor-visits"><i class="fa-solid fa-user-check"></i> ${getDoctorVisits(doctor)} lượt khám</p>
         <a href="chi-tiet-bac-si.html?id=${doctor.id}" class="btn btn-outline btn-small">${isDoctorUser ? "Xem hồ sơ" : "Đặt lịch"}</a>
       </div>`;
   }

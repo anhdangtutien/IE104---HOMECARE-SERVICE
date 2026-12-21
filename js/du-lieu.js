@@ -118,6 +118,32 @@ const doctorData = [
   }
 ];
 
+/* 12 người ở trên là BÁC SĨ MẪU, mỗi người có 1 tài khoản dùng thử để đăng nhập khu làm việc:
+     số điện thoại 0901234567 (mã 1) -> 0901234578 (mã 12), mật khẩu DEMO_PASSWORD.
+   Nhờ vậy khách đặt lịch với bác sĩ nào thì đăng nhập tài khoản của đúng bác sĩ đó sẽ thấy lịch vừa đặt.
+   (Danh sách phía máy chủ nằm ở api/_lib/catalog.js – sửa ở đây thì sửa cả bên đó.)
+   baseVisits : số lượt khám gốc, lượt khám xong mới sẽ được cộng thêm vào (xem getDoctorVisits) */
+const SAMPLE_DOCTOR_COUNT = doctorData.length;
+const DEMO_PASSWORD = "password123";
+
+// Lịch làm việc viết gọn thành 1 chuỗi để so sánh: "1,3,5|08:00|17:00"
+function getScheduleKey(doctor) {
+  return doctor.workDays.join(",") + "|" + doctor.startTime + "|" + doctor.endTime;
+}
+
+for (const doctor of doctorData) {
+  doctor.phone = "09012345" + (66 + doctor.id);       // mã 1 -> 0901234567
+  doctor.baseVisits = doctor.visits;
+  // Lịch làm việc và chuyên trị gốc -> biết bác sĩ đã tự sửa hay chưa (js/dat-kham.js dùng)
+  doctor.baseSchedule = getScheduleKey(doctor);
+  doctor.baseTreats = doctor.treats;
+}
+
+// Bác sĩ mẫu (mã 1..12) hay bác sĩ tự đăng ký
+function isSampleDoctor(doctor) {
+  return Number(doctor.id) >= 1 && Number(doctor.id) <= SAMPLE_DOCTOR_COUNT;
+}
+
 // Phí di chuyển cố định cho mỗi lượt đến nhà
 const TRAVEL_FEE = 30000;
 
@@ -137,54 +163,25 @@ function formatMoney(amount) {
   return amount.toLocaleString("vi-VN") + "đ";
 }
 
-// Tự động nạp thêm bác sĩ / điều dưỡng vừa đăng ký tài khoản từ hệ thống
+/* Nạp thêm bác sĩ / điều dưỡng đã đăng ký NGAY TRÊN TRÌNH DUYỆT NÀY khi không có máy chủ
+   (mở web bằng Live Server). Tài khoản đăng ký qua máy chủ (server: true) không nạp ở đây:
+   máy chủ sẽ gửi về trong danh sách bác sĩ sau khi bác sĩ điền xong Hồ sơ hành nghề (mục 7).
+   Bác sĩ mới chưa có lượt khám và chưa có điểm đánh giá (rating: null). */
 function loadRegisteredDoctorsToData() {
-  let accounts = [];
-  try {
-    accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || [];
-  } catch (e) {
-    accounts = [];
-  }
-
-  let currentUser = null;
-  try { currentUser = JSON.parse(localStorage.getItem("homecare_user")); } catch (e) {}
-  if (currentUser && currentUser.role === "bac-si" && currentUser.name) {
-    const existsInAccounts = accounts.some(function (acc) {
-      return acc.role === "bac-si" && ((acc.phone && acc.phone === currentUser.phone) || acc.fullname === currentUser.name);
-    });
-    if (!existsInAccounts) {
-      accounts.push({
-        fullname: currentUser.name,
-        phone: currentUser.phone || "",
-        role: "bac-si",
-        specialty: "Nội tổng quát & Đa khoa",
-        street: "TP. Hồ Chí Minh"
-      });
-    }
-  }
-
-  let sharedDoctorProf = null;
-  try { sharedDoctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
-
+  const accounts = readAccounts();
   const doctorAccounts = accounts.filter(function (acc) {
-    return acc.role === "bac-si";
+    return acc.role === "bac-si" && acc.server !== true;
   });
 
   doctorAccounts.forEach(function (acc, index) {
-    let doctorProf = null;
-    try {
-      doctorProf = acc.phone ? JSON.parse(localStorage.getItem("homecare_doctor_profile_" + acc.phone)) : null;
-    } catch (e) {}
-    if (!doctorProf && sharedDoctorProf && sharedDoctorProf.phone === acc.phone) {
-      doctorProf = sharedDoctorProf;
-    }
+    const doctorProf = acc.phone ? readDoctorProfile("homecare_doctor_profile_" + acc.phone) : null;
 
     const alreadyExists = doctorData.some(function (d) {
-      return (acc.phone && d.phone === acc.phone) || d.name.toLowerCase().includes(acc.fullname.toLowerCase());
+      return acc.phone && d.phone === acc.phone;
     });
     if (!alreadyExists && acc.fullname) {
       const isNurse = Array.isArray(acc.certificates) && acc.certificates.includes("dieu-duong");
-      const title = isNurse ? "ĐD. " : (acc.fullname.startsWith("BS") || acc.fullname.startsWith("ThS") ? "" : "BS. ");
+      const title = isNurse ? "ĐD. " : (/^(BS|ThS|TS)/.test(acc.fullname) ? "" : "BS. ");
       const initial = acc.fullname.trim().split(" ").slice(-1)[0].charAt(0).toUpperCase();
 
       doctorData.push({
@@ -193,11 +190,12 @@ function loadRegisteredDoctorsToData() {
         letter: initial,
         type: isNurse ? "dieu-duong" : "bac-si",
         specialty: (doctorProf && doctorProf.specialty) || acc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
-        rating: 5.0,
+        rating: null,
         visits: 0,
-        experience: (doctorProf && doctorProf.experience) || 5,
-        workplace: (doctorProf && doctorProf.workplace) || "Phòng khám Đa khoa HomeCare",
+        experience: doctorProf && Number.isInteger(doctorProf.experience) ? doctorProf.experience : null,
+        workplace: (doctorProf && doctorProf.workplace) || "",
         treats: (doctorProf && doctorProf.treats) || acc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+        bio: (doctorProf && doctorProf.bio) || "",
         workDays: (doctorProf && doctorProf.workDays) || [1, 2, 3, 4, 5, 6],
         startTime: (doctorProf && doctorProf.startTime) || "08:00",
         endTime: (doctorProf && doctorProf.endTime) || "17:00",
@@ -207,6 +205,30 @@ function loadRegisteredDoctorsToData() {
       });
     }
   });
+}
+
+/* Phần hồ sơ bác sĩ lưu ở trình duyệt (hồ sơ hành nghề + lịch làm việc đã sửa).
+   v: 2 = bản lưu kiểu mới. Bản kiểu cũ chứa sẵn nơi công tác, số năm kinh nghiệm... do web tự điền
+   chứ không phải bác sĩ nhập, nên không dùng nữa. */
+const DOCTOR_PROFILE_VERSION = 2;
+
+function readDoctorProfile(key) {
+  try {
+    const profile = JSON.parse(localStorage.getItem(key));
+    return profile !== null && typeof profile === "object" && profile.v === DOCTOR_PROFILE_VERSION ? profile : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Danh sách tài khoản đã đăng ký trên trình duyệt này (js/dang-ky.js lưu)
+function readAccounts() {
+  try {
+    const accounts = JSON.parse(localStorage.getItem("homecare_accounts"));
+    return Array.isArray(accounts) ? accounts : [];
+  } catch (e) {
+    return [];
+  }
 }
 loadRegisteredDoctorsToData();
 
@@ -403,9 +425,22 @@ function getTimeSlots(doctor) {
   return slots;
 }
 
-// Giả lập khung giờ đã có người đặt (chưa có máy chủ nên tính theo công thức cố định:
-// cùng ngày, cùng giờ thì kết quả luôn giống nhau mỗi lần mở trang)
+/* Khung giờ bác sĩ đã bận (ngoài các lịch đặt thật lưu trên database):
+   - Bác sĩ mẫu: giả lập một số khung giờ bận theo công thức cố định
+     (cùng ngày, cùng giờ thì kết quả luôn giống nhau mỗi lần mở trang),
+     cộng với các lịch hẹn mẫu của bác sĩ đó (mục 5b).
+   - Bác sĩ tự đăng ký: không giả lập, chỉ bận khi có lịch đặt thật. */
 function isSlotBooked(doctor, dateKey, slotIndex) {
+  if (isSampleDoctor(doctor) === false) {
+    return false;
+  }
+  const time = getTimeSlots(doctor)[slotIndex];
+  const hasSample = getDoctorSamples(doctor.id).some(function (item) {
+    return item.date === dateKey && item.time === time && item.status !== "da-huy";
+  });
+  if (hasSample) {
+    return true;
+  }
   const day = fromDateKey(dateKey).getDate();
   return (day + slotIndex * 3 + doctor.id) % 5 === 0;
 }
@@ -453,7 +488,7 @@ function getCurrentUser() {
    Mỗi tài khoản có danh sách riêng (khóa localStorage kèm số điện thoại), nhờ vậy
    tài khoản mới sẽ thấy "Bạn chưa có lịch hẹn nào" đúng như bản thiết kế Figma,
    không lẫn lịch hẹn của tài khoản khác dùng chung trình duyệt.
-   Riêng tài khoản dùng thử (0912345678) được tạo sẵn 3 lịch hẹn mẫu. */
+   Riêng tài khoản dùng thử (0912345678) có thêm 3 lịch hẹn mẫu (mục 5b). */
 const DEMO_CUSTOMER_PHONE = "0912345678";
 const APPOINTMENT_KEY_PREFIX = "homecare_appointments_";
 
@@ -463,45 +498,26 @@ function getAppointmentKey() {
   return APPOINTMENT_KEY_PREFIX + (phone !== "" ? phone : "khach");
 }
 
+// Đọc 1 danh sách lịch hẹn đã lưu (không gồm lịch mẫu: lịch mẫu luôn được tạo mới theo ngày hôm nay)
+function readAppointmentList(key) {
+  const list = readStorage(key, []);
+  if (Array.isArray(list) === false) {
+    return [];
+  }
+  return list.filter(function (item) { return isSampleCode(item.code) === false; });
+}
+
 function getAppointments() {
   const key = getAppointmentKey();
-  let list = readStorage(key, null);
-
-  if (Array.isArray(list) === false) {
-    list = [];
-    if (key === APPOINTMENT_KEY_PREFIX + DEMO_CUSTOMER_PHONE) {
-      list = [
-      {
-        code: "HC204517", doctorId: 1, serviceId: "kham-tai-nha",
-        date: toDateKey(addDays(3)), time: "09:00",
-        patientName: "Nguyễn Văn A", phone: DEMO_CUSTOMER_PHONE,
-        address: "12 Đường số 6, P. Linh Trung, TP. Thủ Đức",
-        total: 330000, payment: "Tiền mặt khi khám xong", status: "sap-toi"
-      },
-      {
-        code: "HC198342", doctorId: 3, serviceId: "kham-tai-nha",
-        date: toDateKey(addDays(-12)), time: "17:30",
-        patientName: "Nguyễn Minh K (con)", phone: DEMO_CUSTOMER_PHONE,
-        address: "12 Đường số 6, P. Linh Trung, TP. Thủ Đức",
-        total: 310000, payment: "Ví MoMo", status: "hoan-thanh"
-      },
-      {
-        code: "HC187725", doctorId: 9, serviceId: "cham-soc-2h",
-        date: toDateKey(addDays(-25)), time: "08:00",
-        patientName: "Nguyễn Văn B (bố)", phone: DEMO_CUSTOMER_PHONE,
-        address: "12 Đường số 6, P. Linh Trung, TP. Thủ Đức",
-        total: 230000, payment: "Chuyển khoản ngân hàng", status: "da-huy"
-      }
-      ];
-    }
-    writeStorage(key, list);
+  const list = readAppointmentList(key);
+  if (key === APPOINTMENT_KEY_PREFIX + DEMO_CUSTOMER_PHONE) {
+    return list.concat(getCustomerSamples());
   }
-
   return list;
 }
 
 function saveAppointments(list) {
-  writeStorage(getAppointmentKey(), list);
+  writeStorage(getAppointmentKey(), list.filter(function (item) { return isSampleCode(item.code) === false; }));
 }
 
 // Tất cả khóa localStorage đang chứa lịch hẹn của khách hàng (mọi tài khoản trên trình duyệt này)
@@ -524,49 +540,186 @@ function getAppointmentKeys() {
 function getAllLocalAppointments() {
   let all = [];
   for (const key of getAppointmentKeys()) {
-    const list = readStorage(key, []);
-    if (Array.isArray(list)) {
-      all = all.concat(list);
-    }
+    all = all.concat(readAppointmentList(key));
   }
   return all;
 }
+
+
+/* ---------- 5b. LỊCH HẸN MẪU ----------
+   Để tài khoản dùng thử có sẵn dữ liệu khi demo:
+   - Khách hàng mẫu Nguyễn Văn A (0912345678) có 3 lịch: sắp tới, đã hoàn thành, đã hủy.
+   - ThS. Trần Ngọc T (0901234567) có thêm 5 lịch của các bệnh nhân khác.
+   Một lịch mẫu là MỘT bản ghi dùng chung cho cả 2 phía: khách hàng mẫu thấy lịch HC204517
+   thì tài khoản ThS. Trần Ngọc T cũng thấy đúng lịch đó, với cùng trạng thái.
+
+   Ngày khám tính theo ngày hôm nay và rơi đúng vào ngày bác sĩ làm việc, nên mở web
+   hôm nào thì lịch "sắp tới" vẫn nằm ở tương lai. Trạng thái đã đổi (xác nhận, hủy...)
+   lưu riêng trong localStorage theo mã lịch hẹn. */
+const SAMPLE_STATUS_KEY = "homecare_sample_status";
+
+// Lịch làm việc gốc của 3 bác sĩ có lịch mẫu (không đổi theo phần bác sĩ tự sửa,
+// vì lịch đã hẹn trước đó vẫn giữ nguyên ngày giờ)
+const SAMPLE_WORK_DAYS = { 1: [1, 3, 5], 3: [1, 2, 3, 4, 5, 6], 9: [0, 1, 2, 3, 4, 5, 6] };
+
+// Ngày làm việc thứ n: n = 1 là ngày làm việc gần nhất kể từ NGÀY MAI, n = -1 là gần nhất kể từ HÔM QUA
+function sampleWorkDate(doctorId, n) {
+  const workDays = SAMPLE_WORK_DAYS[doctorId];
+  const step = n > 0 ? 1 : -1;
+  let found = 0;
+  for (let offset = step; Math.abs(offset) <= 90; offset += step) {
+    const date = addDays(offset);
+    if (workDays.includes(date.getDay())) {
+      found += 1;
+      if (found === Math.abs(n)) {
+        return toDateKey(date);
+      }
+    }
+  }
+  return toDateKey(addDays(n));
+}
+
+function buildSamples() {
+  const demoAddress = "12 Đường số 6, P. Linh Trung, TP. Thủ Đức";
+  const list = [
+    // --- 3 lịch của khách hàng mẫu Nguyễn Văn A ---
+    { code: "HC204517", doctorId: 1, serviceId: "kham-tai-nha", date: sampleWorkDate(1, 2), time: "09:00",
+      patientOnly: "Nguyễn Văn A", relation: "Bản thân", accountPhone: DEMO_CUSTOMER_PHONE, phone: DEMO_CUSTOMER_PHONE,
+      address: demoAddress, note: "", total: 330000, payment: "Tiền mặt khi khám xong", status: "sap-toi" },
+    { code: "HC198342", doctorId: 3, serviceId: "kham-tai-nha", date: sampleWorkDate(3, -10), time: "17:30",
+      patientOnly: "Nguyễn Minh K", relation: "Con", accountPhone: DEMO_CUSTOMER_PHONE, phone: DEMO_CUSTOMER_PHONE,
+      address: demoAddress, note: "Triệu chứng: Sốt, Ho", total: 296000, payment: "Ví MoMo", status: "hoan-thanh" },
+    { code: "HC187725", doctorId: 9, serviceId: "cham-soc-2h", date: sampleWorkDate(9, -25), time: "08:00",
+      patientOnly: "Nguyễn Văn B", relation: "Bố / mẹ", accountPhone: DEMO_CUSTOMER_PHONE, phone: DEMO_CUSTOMER_PHONE,
+      address: demoAddress, note: "", total: 230000, payment: "Chuyển khoản ngân hàng", status: "da-huy" },
+
+    // --- 5 lịch của bệnh nhân khác đặt với ThS. Trần Ngọc T ---
+    { code: "HC905117", doctorId: 1, serviceId: "kham-tai-nha", date: sampleWorkDate(1, 1), time: "14:00",
+      patientOnly: "Trần Thị Mai", relation: "Bản thân", accountPhone: "0933456789", phone: "0933456789",
+      address: "21 Lê Văn Việt, P. Tăng Nhơn Phú A, TP. Thủ Đức",
+      note: "Huyết áp cao, hay chóng mặt buổi sáng", total: 330000, payment: "Tiền mặt khi khám xong", status: "cho-xac-nhan" },
+    { code: "HC905203", doctorId: 1, serviceId: "kham-trung-tam", date: sampleWorkDate(1, 2), time: "14:00",
+      patientOnly: "Lê Văn Hùng", relation: "Bản thân", accountPhone: "0938112233", phone: "0938112233",
+      address: PLACE_DETAILS.center,
+      note: "Tái khám tiểu đường, mang theo sổ đo đường huyết", total: 200000, payment: "Chuyển khoản ngân hàng", status: "sap-toi" },
+    { code: "HC905348", doctorId: 1, serviceId: "kham-tai-nha", date: sampleWorkDate(1, 3), time: "14:00",
+      patientOnly: "Phạm Thị Hoa", relation: "Bản thân", accountPhone: "0987654321", phone: "0987654321",
+      address: "102 Võ Văn Ngân, P. Linh Chiểu, TP. Thủ Đức",
+      note: "", total: 330000, payment: "Chuyển khoản ngân hàng", status: "cho-xac-nhan" },
+    { code: "HC904872", doctorId: 1, serviceId: "kham-tai-nha", date: sampleWorkDate(1, -1), time: "09:00",
+      patientOnly: "Nguyễn Văn Bình", relation: "Bản thân", accountPhone: "0909876543", phone: "0909876543",
+      address: "27 Hoàng Diệu 2, P. Linh Trung, TP. Thủ Đức",
+      note: "Đau ngực nhẹ khi gắng sức", total: 330000, payment: "Tiền mặt khi khám xong", status: "hoan-thanh" },
+    { code: "HC904615", doctorId: 1, serviceId: "tu-van-online", date: sampleWorkDate(1, -2), time: "15:00",
+      patientOnly: "Võ Thị Lan", relation: "Bản thân", accountPhone: "0976543210", phone: "0976543210",
+      address: PLACE_DETAILS.online,
+      note: "", total: 150000, payment: "Chuyển khoản ngân hàng", status: "hoan-thanh" }
+  ];
+
+  const savedStatus = readStorage(SAMPLE_STATUS_KEY, {}) || {};
+  for (const item of list) {
+    // Tên hiện phía khách hàng kèm quan hệ: "Nguyễn Minh K (con)"
+    item.patientName = item.relation === "Bản thân" ? item.patientOnly : item.patientOnly + " (" + item.relation.toLowerCase() + ")";
+    item.defaultStatus = item.status;                 // trạng thái lúc đầu (để đếm lượt khám mới phát sinh)
+    if (STATUS_NAMES[savedStatus[item.code]] !== undefined) {
+      item.status = savedStatus[item.code];
+    }
+    item.sample = true;
+  }
+  return list;
+}
+
+const SAMPLE_CODES = ["HC204517", "HC198342", "HC187725", "HC905117", "HC905203", "HC905348", "HC904872", "HC904615"];
+
+function isSampleCode(code) {
+  return SAMPLE_CODES.includes(code);
+}
+
+// Lịch mẫu của khách hàng dùng thử
+function getCustomerSamples() {
+  return buildSamples().filter(function (item) { return item.accountPhone === DEMO_CUSTOMER_PHONE; });
+}
+
+// Lịch mẫu mà bệnh nhân đã đặt với 1 bác sĩ (bác sĩ không có lịch mẫu -> mảng rỗng)
+function getDoctorSamples(doctorId) {
+  return buildSamples().filter(function (item) { return item.doctorId === Number(doctorId); });
+}
+
+// Ghi nhớ trạng thái mới của 1 lịch mẫu
+function setSampleStatus(code, status) {
+  const saved = readStorage(SAMPLE_STATUS_KEY, {}) || {};
+  saved[code] = status;
+  writeStorage(SAMPLE_STATUS_KEY, saved);
+}
+
+// Bản lưu lịch mẫu kiểu cũ (ngày cố định, lâu ngày sẽ thành lịch "chờ xác nhận" ở quá khứ) -> bỏ
+removeStorage("homecare_doctor_appointments");
 
 
 /* ---------- 6. ÁP DỤNG PHẦN BÁC SĨ TỰ SỬA ----------
    Bác sĩ sửa hồ sơ / lịch làm việc ở trang ho-so.html -> lưu vào localStorage.
    Mỗi lần nạp file này, chép phần đã sửa đè lên dữ liệu gốc,
    nhờ vậy trang hồ sơ công khai và trang đặt lịch hiện đúng thông tin mới. */
-const doctorEdits = readStorage("homecare_doctor_profile", null);
-if (doctorEdits !== null) {
-  const editedDoctor = findDoctor(doctorEdits.id);
-  if (editedDoctor !== null) {
-    Object.assign(editedDoctor, doctorEdits);
+const DOCTOR_EDIT_FIELDS = ["specialty", "workplace", "experience", "price", "treats", "bio", "area", "workDays", "startTime", "endTime"];
+
+// Chỉ chép các mục thuộc hồ sơ hành nghề / lịch làm việc (không chép tên, số điện thoại, email...)
+function applyDoctorEdits(doctor, edits) {
+  for (const field of DOCTOR_EDIT_FIELDS) {
+    if (edits[field] !== undefined && edits[field] !== null && edits[field] !== "") {
+      doctor[field] = edits[field];
+    }
   }
 }
 
-/* ---------- 7. ĐỒNG BỘ BÁC SĨ TỪ SUPABASE CHO MỌI THIẾT BỊ ---------- */
-let serverDoctorsPromise = null;
-
-function cleanDoctorLabel(text) {
-  return String(text || "").replace(/^(BS\.|ThS\.|ĐD\.)\s*/i, "").trim().toLowerCase();
+const doctorEdits = readDoctorProfile("homecare_doctor_profile");
+if (doctorEdits !== null && doctorEdits.id) {
+  const editedDoctor = findDoctor(doctorEdits.id);
+  // Phải đúng tài khoản của bác sĩ đó (bản lưu cũ của tài khoản khác thì bỏ qua)
+  if (editedDoctor !== null && (!editedDoctor.phone || !doctorEdits.phone || editedDoctor.phone === doctorEdits.phone)) {
+    applyDoctorEdits(editedDoctor, doctorEdits);
+  }
 }
 
-function mergeServerDoctors(list) {
+/* ---------- 7. ĐỒNG BỘ BÁC SĨ TỪ MÁY CHỦ CHO MỌI THIẾT BỊ ----------
+   GET /api/auth?action=doctors trả về:
+   - bác sĩ tự đăng ký đã điền xong Hồ sơ hành nghề (đầy đủ thông tin, mã >= 1000)
+   - phần mà bác sĩ mẫu đã tự sửa (sample: true) + extraVisits = số lượt khám xong mới */
+let serverDoctorsPromise = null;
+
+/* isFresh = true: dữ liệu vừa tải từ máy chủ (chuẩn nhất) -> bỏ các bác sĩ chỉ có ở trình duyệt
+   mà máy chủ không có (bản ghi tạm, bác sĩ chưa hoàn tất hồ sơ...), vì đặt lịch với họ sẽ bị máy chủ từ chối.
+   isFresh = false: bản đã lưu lần trước, dùng tạm trong lúc chờ máy chủ. */
+function mergeServerDoctors(list, isFresh) {
   if (Array.isArray(list) === false) {
     return;
   }
+
+  if (isFresh) {
+    const serverIds = list.map(function (doc) { return Number(doc.id); });
+    for (let i = doctorData.length - 1; i >= 0; i--) {
+      const doctor = doctorData[i];
+      if (isSampleDoctor(doctor)) {
+        doctor.extraVisits = 0;
+      } else if (serverIds.includes(Number(doctor.id)) === false) {
+        doctorData.splice(i, 1);
+      }
+    }
+  }
+
   for (const doc of list) {
     if (!doc || !doc.id || !doc.name) {
       continue;
     }
-    const cleanTarget = cleanDoctorLabel(doc.name);
-    const matchedIndex = doctorData.findIndex(function (d) {
-      return Number(d.id) === Number(doc.id) ||
-        (Number(d.id) >= 100 && Number(d.id) < 1000 && cleanDoctorLabel(d.name) === cleanTarget);
-    });
-    if (matchedIndex !== -1) {
-      Object.assign(doctorData[matchedIndex], doc);
+    const existing = findDoctor(doc.id);
+    if (doc.sample === true) {
+      // Bác sĩ mẫu: giữ dữ liệu gốc, chỉ chép phần đã tự sửa + số lượt khám mới
+      if (existing !== null) {
+        applyDoctorEdits(existing, doc);
+        existing.extraVisits = Number(doc.extraVisits) || 0;
+      }
+    } else if (existing !== null) {
+      Object.assign(existing, doc);
+      delete existing.draft;
     } else {
       doctorData.push(doc);
     }
@@ -578,10 +731,13 @@ function loadServerDoctors() {
     return serverDoctorsPromise;
   }
   serverDoctorsPromise = fetch("/api/auth?action=doctors")
-    .then(function (res) { return res.ok ? res.json() : null; })
+    .then(function (res) {
+      const isJson = (res.headers.get("Content-Type") || "").includes("application/json");
+      return res.ok && isJson ? res.json() : null;
+    })
     .then(function (data) {
       if (data && Array.isArray(data.doctors)) {
-        mergeServerDoctors(data.doctors);
+        mergeServerDoctors(data.doctors, true);
         writeStorage("homecare_server_doctors", data.doctors);
       }
       return doctorData;
@@ -592,4 +748,99 @@ function loadServerDoctors() {
   return serverDoctorsPromise;
 }
 
-mergeServerDoctors(readStorage("homecare_server_doctors", []));
+mergeServerDoctors(readStorage("homecare_server_doctors", []), false);
+
+
+/* ---------- 8. LƯỢT KHÁM VÀ ĐÁNH GIÁ ---------- */
+
+/* Số lượt khám hiển thị = số gốc + lượt khám xong mới trên database (extraVisits)
+   + lịch mẫu của bác sĩ này vừa được bấm "Đã khám xong" trên trình duyệt này.
+   Bác sĩ tự đăng ký: máy chủ đã đếm sẵn trong visits. */
+function getDoctorVisits(doctor) {
+  const base = doctor.baseVisits !== undefined ? doctor.baseVisits : (doctor.visits || 0);
+  const newSampleVisits = getDoctorSamples(doctor.id).filter(function (item) {
+    return item.status === "hoan-thanh" && item.defaultStatus !== "hoan-thanh";
+  }).length;
+  return base + (doctor.extraVisits || 0) + newSampleVisits;
+}
+
+// Bác sĩ đã có điểm đánh giá chưa (bác sĩ mới đăng ký thì chưa: rating = null)
+function hasRating(doctor) {
+  return typeof doctor.rating === "number";
+}
+
+
+/* ---------- 9. BÁC SĨ ĐANG ĐĂNG NHẬP ----------
+   Dùng ở trang hồ sơ (khu làm việc) và trang xem trước hồ sơ công khai. */
+
+// Phần hồ sơ bác sĩ đã lưu ở trình duyệt, theo số điện thoại tài khoản
+function getLocalDoctorProfile(phone) {
+  let profile = readDoctorProfile("homecare_doctor_profile_" + phone);
+  if (profile === null) {
+    const shared = readDoctorProfile("homecare_doctor_profile");
+    if (shared !== null && shared.phone === phone) {
+      profile = shared;
+    }
+  }
+  return profile;
+}
+
+// Trả về bản ghi bác sĩ của tài khoản đang đăng nhập (không phải bác sĩ -> null)
+function getLoggedInDoctor() {
+  const user = getCurrentUser();
+  if (user === null || user.role !== "bac-si") {
+    return null;
+  }
+  const phone = String(user.phone || user.username || "");
+
+  // 1. Theo mã bác sĩ máy chủ cấp lúc đăng nhập (bác sĩ mẫu: 1..12, bác sĩ tự đăng ký: >= 1000)
+  if (user.doctorId) {
+    const byId = findDoctor(user.doctorId);
+    if (byId !== null) {
+      return byId;
+    }
+  }
+
+  // 2. Theo số điện thoại (bác sĩ mẫu, bác sĩ đăng ký khi không có máy chủ, bản ghi tạo ở bước 3)
+  const byPhone = doctorData.find(function (doctor) { return doctor.phone && doctor.phone === phone; });
+  if (byPhone !== undefined) {
+    return byPhone;
+  }
+
+  /* 3. Bác sĩ tự đăng ký chưa có trong danh sách công khai (chưa điền xong Hồ sơ hành nghề):
+        tạo bản ghi từ thông tin tài khoản + phần đã lưu. Không tự bịa nơi công tác hay số năm
+        kinh nghiệm: để trống cho bác sĩ tự điền. draft: true = bệnh nhân chưa thấy hồ sơ này. */
+  const profile = getLocalDoctorProfile(phone) || {};
+  const isNurse = profile.type === "dieu-duong";
+  const rawName = String(user.name || profile.fullname || "").trim() || "Bác sĩ HomeCare";
+  const name = /^(BS\.|ThS\.|TS\.|ĐD\.)/i.test(rawName) ? rawName : (isNurse ? "ĐD. " : "BS. ") + rawName;
+  const words = name.split(" ");
+  const created = {
+    id: Number(user.doctorId) || 99,
+    name: name,
+    letter: words[words.length - 1].charAt(0).toUpperCase(),
+    type: isNurse ? "dieu-duong" : "bac-si",
+    specialty: profile.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
+    rating: null,
+    visits: 0,
+    experience: Number.isInteger(profile.experience) ? profile.experience : null,
+    workplace: profile.workplace || "",
+    treats: profile.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
+    bio: profile.bio || "",
+    workDays: Array.isArray(profile.workDays) && profile.workDays.length > 0 ? profile.workDays : [1, 2, 3, 4, 5, 6],
+    startTime: profile.startTime || "08:00",
+    endTime: profile.endTime || "17:00",
+    price: profile.price || 300000,
+    area: profile.area || "TP. Hồ Chí Minh",
+    phone: phone,
+    draft: true
+  };
+  doctorData.push(created);
+  return created;
+}
+
+// Hồ sơ hành nghề đã đủ để hiện cho bệnh nhân chưa (nơi công tác + số năm kinh nghiệm + giá khám)
+function isDoctorProfileComplete(doctor) {
+  return typeof doctor.workplace === "string" && doctor.workplace.trim() !== "" &&
+    Number.isInteger(doctor.experience) && Number(doctor.price) >= 100000;
+}

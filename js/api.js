@@ -5,7 +5,7 @@
    vào database, thanh toán VNPay sandbox" – file này được viết với sự
    hỗ trợ của AI.
 
-   Dùng ở: dang-nhap.html, dat-lich.html, thanh-toan.html, ho-so.html
+   Dùng ở: dang-nhap.html, dang-ky-*.html, dat-lich.html, thanh-toan.html, ho-so.html
    (nạp TRƯỚC file JS riêng của trang)
 
    Lưu ý: phải chạy web bằng "npm run dev" hoặc bản deploy Vercel.
@@ -54,6 +54,7 @@ async function callApi(path, options) {
     }
     const error = new Error(message);
     error.status = response.status;
+    error.noServer = isJson === false;      // true = trang đang chạy không kèm máy chủ API (VD: Live Server)
     throw error;
   }
 
@@ -107,6 +108,7 @@ function bookingToAppointment(booking) {
     doctorId: booking.doctorId,
     doctorName: booking.doctorName || "",
     serviceId: booking.serviceId,
+    serviceName: booking.serviceName || "",
     date: booking.date,
     time: booking.time,
     patientName: patientName,

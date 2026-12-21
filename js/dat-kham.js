@@ -10,6 +10,8 @@
    5. Lọc theo chuyên khoa; sắp xếp theo lượt khám, giá
    6. Phân trang: mỗi trang hiện 4 người
    7. Nhận từ khóa / chuyên khoa từ trang chủ (dat-kham.html?q=... hoặc ?chuyen-khoa=...)
+
+   Cần nạp js/du-lieu.js trước file này (dữ liệu bác sĩ dùng chung, xem mục 1b).
    ========================================================= */
 
 
@@ -176,80 +178,20 @@ const doctors = [
   }
 ];
 
-/* Tự động nạp thêm bác sĩ / điều dưỡng vừa đăng ký tài khoản từ hệ thống */
-function loadRegisteredDoctors() {
-  let accounts = [];
-  try {
-    accounts = JSON.parse(localStorage.getItem("homecare_accounts")) || [];
-  } catch (e) {
-    accounts = [];
-  }
-
-  // Nếu có tài khoản bác sĩ đang đăng nhập
-  let currentUser = null;
-  try { currentUser = JSON.parse(localStorage.getItem("homecare_user")); } catch (e) {}
-  if (currentUser && currentUser.role === "bac-si" && currentUser.name) {
-    const existsInAccounts = accounts.some(function (acc) {
-      return acc.role === "bac-si" && ((acc.phone && acc.phone === currentUser.phone) || acc.fullname === currentUser.name);
-    });
-    if (!existsInAccounts) {
-      accounts.push({
-        fullname: currentUser.name,
-        phone: currentUser.phone || "",
-        role: "bac-si",
-        specialty: "Nội tổng quát & Đa khoa",
-        street: "TP. Hồ Chí Minh"
-      });
-    }
-  }
-
-  let sharedDoctorProf = null;
-  try { sharedDoctorProf = JSON.parse(localStorage.getItem("homecare_doctor_profile")); } catch (e) {}
-
-  const doctorAccounts = accounts.filter(function (acc) {
-    return acc.role === "bac-si";
-  });
-
-  doctorAccounts.forEach(function (acc, index) {
-    let doctorProf = null;
-    try {
-      doctorProf = acc.phone ? JSON.parse(localStorage.getItem("homecare_doctor_profile_" + acc.phone)) : null;
-    } catch (e) {}
-    if (!doctorProf && sharedDoctorProf && sharedDoctorProf.phone === acc.phone) {
-      doctorProf = sharedDoctorProf;
-    }
-
-    const alreadyExists = doctors.some(function (d) {
-      return (acc.phone && d.phone === acc.phone) || d.name.toLowerCase().includes(acc.fullname.toLowerCase());
-    });
-    if (!alreadyExists && acc.fullname) {
-      const isNurse = Array.isArray(acc.certificates) && acc.certificates.includes("dieu-duong");
-      const title = isNurse ? "ĐD. " : (acc.fullname.startsWith("BS") || acc.fullname.startsWith("ThS") ? "" : "BS. ");
-      const initial = acc.fullname.trim().split(" ").slice(-1)[0].charAt(0).toUpperCase();
-
-      doctors.push({
-        id: 100 + index,
-        name: title + acc.fullname,
-        letter: initial,
-        type: isNurse ? "dieu-duong" : "bac-si",
-        specialty: (doctorProf && doctorProf.specialty) || acc.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
-        rating: 5.0,
-        visits: 0,
-        treats: (doctorProf && doctorProf.treats) || acc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
-        schedule: "Thứ 2 - Thứ 7 (08:00 - 17:00)",
-        price: (doctorProf && doctorProf.price) || 300000,
-        area: (doctorProf && doctorProf.area) || acc.street || "TP. Hồ Chí Minh",
-        phone: acc.phone
-      });
-    }
-  });
-}
-loadRegisteredDoctors();
-
+/* ---------- 1b. ĐỒNG BỘ VỚI DỮ LIỆU DÙNG CHUNG (js/du-lieu.js) ----------
+   Mảng doctors ở trên giữ phần chữ trình bày riêng của trang này (cách viết "Chuyên trị",
+   dòng "Lịch khám" theo bản thiết kế). Các số liệu có thể thay đổi thì lấy theo doctorData
+   của js/du-lieu.js – nơi đã gồm phần bác sĩ tự sửa và dữ liệu mới nhất từ máy chủ – để trang này
+   luôn khớp với trang hồ sơ bác sĩ và trang đặt lịch:
+   - giá khám, chuyên khoa, khu vực, số lượt khám
+   - lịch khám + chuyên trị (chỉ đổi khi bác sĩ đã tự sửa)
+   - bác sĩ tự đăng ký đã hoàn tất hồ sơ (thêm thẻ mới) */
 const DAY_LABELS = ["Chủ nhật", "2", "3", "4", "5", "6", "7"];
 function formatDoctorSchedule(doc) {
   const days = Array.isArray(doc.workDays) && doc.workDays.length > 0 ? doc.workDays : [1, 2, 3, 4, 5, 6];
-  const nums = days.filter(function (d) { return d !== 0; }).map(function (d) { return DAY_LABELS[d]; });
+  // Sắp theo thứ tự trong tuần: Thứ 2 -> Thứ 7 rồi mới tới Chủ nhật
+  const nums = days.filter(function (d) { return d !== 0; }).sort(function (x, y) { return x - y; })
+    .map(function (d) { return DAY_LABELS[d]; });
   let dayText = nums.length > 0 ? "Thứ " + nums.join(", ") : "";
   if (days.includes(0)) {
     dayText = dayText ? dayText + ", Chủ nhật" : "Chủ nhật";
@@ -257,36 +199,56 @@ function formatDoctorSchedule(doc) {
   return dayText + " (" + (doc.startTime || "08:00") + " - " + (doc.endTime || "17:00") + ")";
 }
 
-function cleanDoctorLabel(text) {
-  return String(text || "").replace(/^(BS\.|ThS\.|ĐD\.)\s*/i, "").trim().toLowerCase();
+// Chữ "Lịch khám" và "Chuyên trị" gốc của 12 bác sĩ mẫu
+const originalCardText = {};
+for (const card of doctors) {
+  originalCardText[card.id] = { schedule: card.schedule, treats: card.treats };
 }
 
-function mergeServerDoctorsToList(list) {
-  if (Array.isArray(list) === false) {
-    return;
-  }
-  for (const doc of list) {
-    if (!doc || !doc.id || !doc.name) {
+function syncDoctorList() {
+  // 1. Bác sĩ mẫu: cập nhật số liệu
+  for (const card of doctors) {
+    const shared = findDoctor(card.id);
+    if (shared === null || isSampleDoctor(shared) === false) {
       continue;
     }
-    const cardDoc = Object.assign({}, doc, { schedule: formatDoctorSchedule(doc) });
-    const cleanTarget = cleanDoctorLabel(cardDoc.name);
-    const matchedIndex = doctors.findIndex(function (d) {
-      return Number(d.id) === Number(cardDoc.id) ||
-        (Number(d.id) >= 100 && Number(d.id) < 1000 && cleanDoctorLabel(d.name) === cleanTarget);
-    });
-    if (matchedIndex !== -1) {
-      Object.assign(doctors[matchedIndex], cardDoc);
-    } else {
-      doctors.push(cardDoc);
+    card.specialty = shared.specialty;
+    card.price = shared.price;
+    card.area = shared.area;
+    card.visits = getDoctorVisits(shared);
+    card.schedule = getScheduleKey(shared) === shared.baseSchedule
+      ? originalCardText[card.id].schedule
+      : formatDoctorSchedule(shared);
+    card.treats = shared.treats === shared.baseTreats ? originalCardText[card.id].treats : shared.treats;
+  }
+
+  // 2. Bác sĩ tự đăng ký: bỏ thẻ cũ rồi dựng lại theo danh sách hiện có
+  for (let i = doctors.length - 1; i >= 0; i--) {
+    if (isSampleDoctor(doctors[i]) === false) {
+      doctors.splice(i, 1);
     }
   }
+  for (const shared of doctorData) {
+    // draft: hồ sơ chưa hoàn tất, chưa hiện cho bệnh nhân
+    if (isSampleDoctor(shared) || shared.draft === true) {
+      continue;
+    }
+    doctors.push({
+      id: shared.id,
+      name: shared.name,
+      letter: shared.letter,
+      type: shared.type,
+      specialty: shared.specialty,
+      rating: shared.rating,
+      visits: getDoctorVisits(shared),
+      treats: shared.treats,
+      schedule: formatDoctorSchedule(shared),
+      price: shared.price,
+      area: shared.area
+    });
+  }
 }
-
-try {
-  const cachedServerDocs = JSON.parse(localStorage.getItem("homecare_server_doctors"));
-  mergeServerDoctorsToList(cachedServerDocs);
-} catch (e) {}
+syncDoctorList();
 
 
 /* ---------- 2. BIẾN LƯU TRẠNG THÁI HIỆN TẠI ----------
@@ -341,31 +303,32 @@ function removeAccents(text) {
 
 /* ---------- 5. TẠO HTML CHO 1 THẺ BÁC SĨ ----------
    Dùng template string `...` và ${...} để chèn dữ liệu vào HTML */
+// escapeHTML (du-lieu.js): tên, chuyên khoa, chuyên trị... của bác sĩ tự đăng ký là chữ người dùng gõ
 function createDoctorCard(doctor) {
   return `
     <article class="doctor-item">
       <div class="doctor-item-top">
         <div class="avatar">
-          ${doctor.letter}
+          ${escapeHTML(doctor.letter)}
           <span class="verified"><i class="fa-solid fa-check"></i></span>
         </div>
 
         <div class="doctor-info">
           <div class="doctor-name-row">
-            <h3><a href="chi-tiet-bac-si.html?id=${doctor.id}">${doctor.name}</a></h3>
-            <span class="tag">${doctor.specialty}</span>
+            <h3><a href="chi-tiet-bac-si.html?id=${doctor.id}">${escapeHTML(doctor.name)}</a></h3>
+            <span class="tag">${escapeHTML(doctor.specialty)}</span>
             <span class="doctor-visits">
               <i class="fa-solid fa-user-check"></i> ${doctor.visits} lượt khám
             </span>
           </div>
-          <p><span class="label">Chuyên trị:</span> ${doctor.treats}</p>
-          <p><span class="label">Lịch khám:</span> ${doctor.schedule}</p>
+          <p><span class="label">Chuyên trị:</span> ${escapeHTML(doctor.treats)}</p>
+          <p><span class="label">Lịch khám:</span> ${escapeHTML(doctor.schedule)}</p>
           <p><span class="label">Giá khám:</span> <strong class="price">${formatPrice(doctor.price)} / lượt tại nhà</strong></p>
         </div>
       </div>
 
       <div class="doctor-item-bottom">
-        <span><i class="fa-solid fa-location-dot"></i>Khu vực phục vụ: ${doctor.area}</span>
+        <span><i class="fa-solid fa-location-dot"></i>Khu vực phục vụ: ${escapeHTML(doctor.area)}</span>
         <span>
           <a href="chi-tiet-bac-si.html?id=${doctor.id}" class="btn btn-outline btn-small">Xem hồ sơ</a>
           ${isDoctorUser ? "" : `<button type="button" class="btn btn-primary btn-small" onclick="bookDoctor(${doctor.id})">Đặt lịch</button>`}
@@ -705,15 +668,9 @@ if (isDoctorUser) {
   }
 }
 
-// Đồng bộ danh sách bác sĩ mới nhất từ Supabase (hồ sơ hành nghề + lịch làm việc)
-fetch("/api/auth?action=doctors")
-  .then(function (res) { return res.ok ? res.json() : null; })
-  .then(function (data) {
-    if (data && Array.isArray(data.doctors)) {
-      mergeServerDoctorsToList(data.doctors);
-      try { localStorage.setItem("homecare_server_doctors", JSON.stringify(data.doctors)); } catch (e) {}
-      renderSpecialtyOptions();
-      renderDoctors();
-    }
-  })
-  .catch(function () {});
+// Đồng bộ danh sách bác sĩ mới nhất từ máy chủ (hồ sơ hành nghề, lịch làm việc, lượt khám, bác sĩ mới)
+loadServerDoctors().then(function () {
+  syncDoctorList();
+  renderSpecialtyOptions();
+  renderDoctors();
+});

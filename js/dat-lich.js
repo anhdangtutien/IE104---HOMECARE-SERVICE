@@ -480,8 +480,12 @@ bookingForm.addEventListener("submit", function (event) {
 /* ---------- 12. ĐIỀN SẴN DỮ LIỆU CŨ ----------
    Ưu tiên: đơn tạm (khi bấm "Sửa" ở trang thanh toán) -> hồ sơ đã lưu -> để trống */
 function fillSavedData() {
-  const pending = readStorage("homecare_pending", null);
   const bookingPhone = bookingUser ? (bookingUser.phone || bookingUser.username) : "";
+  // Đơn tạm của TÀI KHOẢN KHÁC dùng chung trình duyệt thì không dùng (tránh điền nhầm thông tin người khác)
+  let pending = readStorage("homecare_pending", null);
+  if (pending !== null && pending.accountPhone !== bookingPhone) {
+    pending = null;
+  }
   const profileKey = bookingPhone ? "homecare_profile_" + bookingPhone : "homecare_profile";
   let profile = readStorage(profileKey, null);
   if (!profile || (profile.phone && profile.phone !== bookingPhone)) {
@@ -590,12 +594,13 @@ if (bookingUser !== null && bookingUser.role === "bac-si") {
         <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập bằng số điện thoại
       </a>
     </div>`;
-} else if (bookingDoctor !== null) {
-  initBookingPage(bookingDoctor);
-} else if (typeof loadServerDoctors === "function" && bookingParams.get("id") !== null) {
+} else if (bookingParams.get("id") !== null) {
+  // Chờ danh sách bác sĩ mới nhất từ máy chủ rồi mới dựng trang, để giá khám và lịch làm việc
+  // đúng với phần bác sĩ vừa sửa (máy chủ cũng kiểm tra lịch đặt theo đúng dữ liệu đó)
   loadServerDoctors().then(function () {
     const found = findDoctor(bookingParams.get("id"));
-    if (found !== null) {
+    // draft: hồ sơ bác sĩ chưa hoàn tất, chưa nhận đặt lịch
+    if (found !== null && found.draft !== true) {
       initBookingPage(found);
     } else {
       showNoDoctorSelected();

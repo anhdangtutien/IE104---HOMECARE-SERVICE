@@ -27,11 +27,21 @@ function fillBasicInfo(doctor) {
   document.getElementById("doctor-avatar").textContent = doctor.letter;
   document.getElementById("doctor-name").textContent = doctor.name;
   document.getElementById("doctor-specialty").textContent = doctor.specialty;
-  // Theo Figma: "4.9 (128 lượt khám)"
-  document.getElementById("doctor-rating").textContent =
-    Number(doctor.rating || 5).toFixed(1) + " (" + (doctor.visits || 0) + " lượt khám)";
-  document.getElementById("doctor-experience").textContent = doctor.experience + " năm kinh nghiệm";
-  document.getElementById("doctor-workplace").textContent = doctor.workplace;
+  // Theo Figma: "4.9 (128 lượt khám)". Bác sĩ mới chưa ai đánh giá thì không hiện điểm sao
+  const visits = getDoctorVisits(doctor);
+  document.getElementById("doctor-rating").textContent = hasRating(doctor)
+    ? doctor.rating.toFixed(1) + " (" + visits + " lượt khám)"
+    : "Chưa có đánh giá (" + visits + " lượt khám)";
+  // Bác sĩ mới đăng ký chưa điền Hồ sơ hành nghề (chỉ chính bác sĩ đó xem trước được): ghi rõ là chưa cập nhật
+  document.getElementById("doctor-experience").textContent = Number.isInteger(doctor.experience)
+    ? doctor.experience + " năm kinh nghiệm"
+    : "Chưa cập nhật số năm kinh nghiệm";
+  document.getElementById("doctor-workplace").textContent = doctor.workplace || "Chưa cập nhật nơi công tác";
+  // Hồ sơ chưa hoàn tất thì chưa được HomeCare xác minh -> ẩn nhãn "Đã xác minh"
+  const verifiedBadge = document.querySelector(".verified-badge");
+  if (verifiedBadge !== null) {
+    verifiedBadge.hidden = doctor.draft === true;
+  }
   document.getElementById("doctor-area").textContent = "Phục vụ tại " + doctor.area;
   document.getElementById("doctor-price").textContent = formatMoney(doctor.price);
 
@@ -52,6 +62,13 @@ function fillBasicInfo(doctor) {
       crumbList.href = "ho-so.html#ho-so-hanh-nghe";
     }
     document.getElementById("preview-notice").hidden = false;
+    if (doctor.draft === true) {
+      // Hồ sơ chưa hoàn tất: nói rõ bệnh nhân CHƯA thấy trang này
+      const noticeText = document.querySelector("#preview-notice .notice-text span");
+      if (noticeText !== null) {
+        noticeText.textContent = "Bệnh nhân chưa thấy hồ sơ này. Hãy điền xong mục Hồ sơ hành nghề (nơi công tác, số năm kinh nghiệm, giá khám) để hồ sơ hiện trong danh sách bác sĩ.";
+      }
+    }
     if (bookButton !== null) {
       bookButton.remove();
     }
@@ -89,12 +106,24 @@ function fillBasicInfo(doctor) {
     return;
   }
 
-  document.getElementById("doctor-bio").textContent =
-    doctor.name + " là " + role + " chuyên về " + doctor.specialty.toLowerCase() +
-    " với " + doctor.experience + " năm kinh nghiệm, hiện đang công tác tại " +
-    doctor.workplace + ". Với phong cách tận tâm, giải thích dễ hiểu, " +
-    doctor.name + " đã thực hiện " + doctor.visits + " lượt chăm sóc tại nhà qua HomeCare " +
-    "và luôn được người bệnh đánh giá cao về sự chu đáo, đúng giờ.";
+  // Đoạn giới thiệu tự viết chỉ nêu những gì có thật trong hồ sơ
+  let bio = doctor.name + " là " + role + " chuyên về " + doctor.specialty.toLowerCase();
+  if (Number.isInteger(doctor.experience)) {
+    bio += " với " + doctor.experience + " năm kinh nghiệm";
+  }
+  if (doctor.workplace) {
+    bio += ", hiện đang công tác tại " + doctor.workplace;
+  }
+  bio += ". ";
+  if (hasRating(doctor)) {
+    bio += "Với phong cách tận tâm, giải thích dễ hiểu, " + doctor.name + " đã thực hiện " + visits +
+      " lượt chăm sóc tại nhà qua HomeCare và luôn được người bệnh đánh giá cao về sự chu đáo, đúng giờ.";
+  } else if (visits > 0) {
+    bio += doctor.name + " đã thực hiện " + visits + " lượt chăm sóc qua HomeCare.";
+  } else {
+    bio += doctor.name + " vừa tham gia đội ngũ chăm sóc tại nhà của HomeCare.";
+  }
+  document.getElementById("doctor-bio").textContent = bio;
 }
 
 
@@ -113,18 +142,24 @@ function fillTreatsAndTimeline(doctor) {
 
   // Tính các mốc năm dựa vào số năm kinh nghiệm
   const thisYear = new Date().getFullYear();
-  const startYear = thisYear - doctor.experience;
+  const milestones = [];
 
-  let school = "Tốt nghiệp Bác sĩ Y khoa – Đại học Y Dược TP.HCM";
-  if (doctor.type === "dieu-duong") {
-    school = "Tốt nghiệp Cử nhân Điều dưỡng – Trường ĐH Y khoa Phạm Ngọc Thạch";
+  if (isSampleDoctor(doctor)) {
+    const startYear = thisYear - doctor.experience;
+    let school = "Tốt nghiệp Bác sĩ Y khoa – Đại học Y Dược TP.HCM";
+    if (doctor.type === "dieu-duong") {
+      school = "Tốt nghiệp Cử nhân Điều dưỡng – Trường ĐH Y khoa Phạm Ngọc Thạch";
+    }
+    milestones.push({ year: startYear - 1, text: school });
+    milestones.push({ year: startYear + " – nay", text: "Công tác tại " + escapeHTML(doctor.workplace) });
+    milestones.push({ year: thisYear - 1 + " – nay", text: "Thành viên đội ngũ chăm sóc tại nhà HomeCare" });
+  } else {
+    // Bác sĩ tự đăng ký: chỉ ghi các mốc suy ra được từ hồ sơ đã khai, không tự thêm trường đã học
+    if (Number.isInteger(doctor.experience) && doctor.workplace) {
+      milestones.push({ year: thisYear - doctor.experience + " – nay", text: "Công tác tại " + escapeHTML(doctor.workplace) });
+    }
+    milestones.push({ year: thisYear, text: "Tham gia đội ngũ chăm sóc tại nhà HomeCare" });
   }
-
-  const milestones = [
-    { year: startYear - 1, text: school },
-    { year: startYear + " – nay", text: "Công tác tại " + doctor.workplace },
-    { year: thisYear - 1 + " – nay", text: "Thành viên đội ngũ chăm sóc tại nhà HomeCare" }
-  ];
 
   let timelineHTML = "";
   for (const item of milestones) {
@@ -159,6 +194,31 @@ function fillServiceTable(doctor) {
    - Ngày nghỉ           -> 1 ô "Nghỉ"
    - Khung giờ đã kín    -> ô gạch ngang, không bấm được
    - Khung giờ còn trống -> link sang trang đặt lịch, mang theo ngày + giờ */
+let profileBookedSlots = [];      // khung giờ đã có người đặt thật (từ database), VD: [{ date, time }]
+
+function isRealBooked(dateKey, time) {
+  return profileBookedSlots.some(function (slot) { return slot.date === dateKey && slot.time === time; });
+}
+
+// Tải các khung giờ đã có người đặt rồi vẽ lại lịch, để trang này và trang đặt lịch
+// cùng hiện một khung giờ là "đã kín"
+function loadBookedSlots(doctor) {
+  fetch("/api/bookings?doctorId=" + doctor.id + "&slots=1")
+    .then(function (res) {
+      const isJson = (res.headers.get("Content-Type") || "").includes("application/json");
+      return res.ok && isJson ? res.json() : null;
+    })
+    .then(function (data) {
+      if (data !== null && Array.isArray(data.slots) && profileDoctor !== null && profileDoctor.id === doctor.id) {
+        profileBookedSlots = data.slots;
+        fillSchedule(profileDoctor);
+      }
+    })
+    .catch(function () {
+      // Không có máy chủ -> chỉ hiện các khung giờ bận giả lập
+    });
+}
+
 function fillSchedule(doctor) {
   const slots = getTimeSlots(doctor);
   let html = "";
@@ -174,7 +234,7 @@ function fillSchedule(doctor) {
     } else {
       // forEach cho biết cả giá trị (time) lẫn vị trí (index) của phần tử
       slots.forEach(function (time, index) {
-        if (isSlotBooked(doctor, dateKey, index)) {
+        if (isSlotBooked(doctor, dateKey, index) || isRealBooked(dateKey, time)) {
           slotsHTML += `<span class="slot full" title="Đã có người đặt">${time}</span>`;
         } else if (isDoctorUser) {
           slotsHTML += `<span class="slot" title="Còn trống">${time}</span>`;
@@ -218,6 +278,18 @@ const sampleReviews = [
 ];
 
 function fillReviews(doctor) {
+  // Bác sĩ mới chưa có ai đánh giá: không hiện điểm sao, biểu đồ hay nhận xét mẫu
+  if (hasRating(doctor) === false) {
+    document.getElementById("review-summary").innerHTML = "";
+    document.getElementById("review-list").innerHTML = `
+      <li class="review-empty">
+        <i class="fa-regular fa-star"></i>
+        <strong>Chưa có đánh giá</strong>
+        <p>Đánh giá của người bệnh sẽ hiện ở đây sau các lượt khám đầu tiên.</p>
+      </li>`;
+    return;
+  }
+
   // Tỉ lệ mỗi mức sao, suy ra từ điểm trung bình (chỉ để minh họa)
   const fivePercent = Math.round((doctor.rating - 4) * 90);
   const bars = [
@@ -242,7 +314,7 @@ function fillReviews(doctor) {
     <div class="review-score">
       <strong>${doctor.rating.toFixed(1)}</strong>
       <span class="rating">★★★★★</span><br>
-      <small>${Math.round(doctor.visits * 0.6)} đánh giá</small>
+      <small>${Math.round(getDoctorVisits(doctor) * 0.6)} đánh giá</small>
     </div>
     <div class="review-bars">${barsHTML}</div>`;
 
@@ -313,43 +385,35 @@ function showDoctorNotFound() {
     </div>`;
 }
 
-/* Bác sĩ xem trước hồ sơ của chính mình ("Hồ sơ của tôi"): nếu mã trên link chưa có trong danh sách
-   (tài khoản mới, máy chủ chưa công bố hồ sơ) thì lấy bản hồ sơ của tài khoản đang đăng nhập
-   theo số điện thoại, để trang xem trước không báo "Không tìm thấy bác sĩ". */
-function findOwnDoctor() {
-  if (isDoctorUser === false) {
-    return null;
-  }
-  const ownPhone = viewerUser.phone || viewerUser.username;
-  const own = doctorData.find(function (doctor) { return doctor.phone && doctor.phone === ownPhone; });
-  return own !== undefined ? own : null;
-}
-
-if (profileDoctor !== null) {
-  renderProfilePage(profileDoctor);
-  if (typeof loadServerDoctors === "function") {
-    loadServerDoctors().then(function () {
-      const updated = findDoctor(profileParams.get("id"));
-      if (updated !== null) {
-        profileDoctor = updated;
-        renderProfilePage(updated);
-      }
-    });
-  }
-} else if (typeof loadServerDoctors === "function" && profileParams.get("id") !== null) {
-  loadServerDoctors().then(function () {
-    profileDoctor = findDoctor(profileParams.get("id")) || findOwnDoctor();
-    if (profileDoctor !== null) {
-      renderProfilePage(profileDoctor);
-    } else {
-      showDoctorNotFound();
+/* Tài khoản bác sĩ chỉ xem trước hồ sơ của CHÍNH MÌNH ("Hồ sơ của tôi"):
+   link mang mã của bác sĩ khác thì chuyển về hồ sơ của mình, vì trang đang ở chế độ xem trước
+   (đường dẫn "Hồ sơ của tôi", khung "Chế độ xem trước") sẽ sai với hồ sơ người khác. */
+function startProfilePage() {
+  if (isDoctorUser) {
+    const own = getLoggedInDoctor();
+    if (String(profileParams.get("id")) !== String(own.id)) {
+      window.location.replace("chi-tiet-bac-si.html?id=" + own.id + window.location.hash);
+      return;
     }
-  });
-} else {
-  profileDoctor = findOwnDoctor();
+    profileDoctor = own;
+  } else if (profileDoctor !== null && profileDoctor.draft === true) {
+    profileDoctor = null;           // hồ sơ chưa hoàn tất: bệnh nhân chưa xem được
+  }
+
   if (profileDoctor !== null) {
     renderProfilePage(profileDoctor);
+    loadBookedSlots(profileDoctor);
   } else {
     showDoctorNotFound();
   }
 }
+
+// Vẽ ngay bằng dữ liệu đang có, rồi vẽ lại khi máy chủ trả về danh sách bác sĩ mới nhất
+// (phần bác sĩ vừa sửa, bác sĩ mới đăng ký, số lượt khám mới)
+if (profileDoctor !== null && isDoctorUser === false && profileDoctor.draft !== true) {
+  renderProfilePage(profileDoctor);
+}
+loadServerDoctors().then(function () {
+  profileDoctor = findDoctor(profileParams.get("id"));
+  startProfilePage();
+});

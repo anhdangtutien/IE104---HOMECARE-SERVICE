@@ -304,7 +304,7 @@
       <div class="container footer-simple-inner">
         <div>
           <a href="index.html" class="footer-simple-logo">HomeCare</a>
-          <p>© ${currentYear} HomeCare. Đồ án Thiết kế giao diện (IE106).</p>
+          <p>© ${currentYear} HomeCare. Đồ án Thiết kế giao diện (IE106)</p>
         </div>
         <ul class="footer-simple-links">
           <li><a href="huong-dan.html#bao-mat">Chính sách bảo mật</a></li>
