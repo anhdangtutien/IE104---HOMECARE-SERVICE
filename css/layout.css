@@ -42,6 +42,40 @@
   color: var(--text-light);
 }
 
+/* Đã đăng nhập: nút bánh răng (cài đặt) + nút "Hồ sơ cá nhân" nằm cạnh nhau (theo Figma) */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Nút bánh răng: viên thuốc nhỏ viền xanh, cùng kiểu với nút bên cạnh */
+.btn-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 34px;
+  border: 2px solid var(--primary);
+  border-radius: 999px;
+  background-color: var(--white);
+  color: var(--primary);
+  font-size: 14px;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.btn-settings:hover,
+.btn-settings.active {
+  background-color: var(--primary);
+  color: var(--white);
+}
+
+.btn-settings:focus-visible {
+  outline: 3px solid rgba(27, 160, 117, 0.45);
+  outline-offset: 2px;
+}
+
 
 /* =============== 2. HEADER DÍNH ĐẦU TRANG (STICKY) ===============
    position: sticky + top: 0  ->  cuộn trang xuống, header "dính" lại
@@ -291,6 +325,11 @@
   padding-bottom: 40px;
 }
 
+/* Footer của bác sĩ chỉ có 3 cột: thương hiệu, Khu làm việc, Liên hệ (theo Figma) */
+.site-footer-doctor .footer-top {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .footer-logo {
   display: inline-flex;
   align-items: center;
@@ -470,7 +509,8 @@
 
 /* Máy tính bảng nhỏ */
 @media (max-width: 992px) {
-  .footer-top {
+  .footer-top,
+  .site-footer-doctor .footer-top {
     grid-template-columns: 1fr 1fr;   /* 4 cột -> 2 cột */
     gap: 32px;
   }
@@ -490,7 +530,8 @@
     font-size: 21px;
   }
 
-  .footer-top {
+  .footer-top,
+  .site-footer-doctor .footer-top {
     grid-template-columns: 1fr;       /* 2 cột -> 1 cột */
     padding-top: 40px;
   }

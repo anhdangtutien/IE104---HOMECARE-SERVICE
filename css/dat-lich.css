@@ -186,6 +186,13 @@
   color: var(--text-light);
 }
 
+/* Dòng giải thích dưới các khung giờ (theo Figma) */
+.slot-note {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-light);
+}
+
 /* Ô địa chỉ bị ẩn khi chọn tư vấn video */
 .address-field[hidden] {
   display: none;

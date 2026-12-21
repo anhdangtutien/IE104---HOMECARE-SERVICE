@@ -106,7 +106,7 @@
 /* =============== 3. NHÓM THỰC HIỆN =============== */
 .team-grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);   /* nhóm 4 thành viên (theo Figma) */
   gap: 20px;
 }
 
@@ -192,7 +192,7 @@
   }
 
   .team-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);   /* 4 thành viên -> 2 x 2 */
   }
 
   .about-partners {

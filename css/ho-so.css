@@ -446,6 +446,144 @@
 }
 
 
+/* =============== 6b. CÀI ĐẶT TÀI KHOẢN (theo Figma "Cài đặt tài khoản") ===============
+   Khung này gồm 5 thẻ .card xếp dọc, cách nhau 20px như các khối khác của cột nội dung */
+.settings-panel.active {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Khung thông báo nằm trong cột nội dung: khoảng cách đã có gap lo */
+.account-content .notice {
+  margin-bottom: 0;
+}
+
+/* Dòng chú thích nhỏ trong các thẻ cài đặt */
+.settings-note {
+  margin-bottom: 18px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-light);
+}
+
+.settings-note-bottom {
+  margin: 18px 0 0;
+}
+
+/* Dòng "Đã lưu..." ngay dưới các ô tích: báo tại chỗ, không kéo trang lên đầu */
+.settings-status {
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--primary-dark);
+}
+
+.settings-status:empty {
+  display: none;
+}
+
+/* --- Ảnh đại diện --- */
+.avatar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.avatar-preview {
+  flex-shrink: 0;
+  width: 84px;
+  height: 84px;
+  border: 2px solid #9fe1cb;
+  font-size: 34px;
+}
+
+/* Đã tải ảnh: ảnh phủ kín vòng tròn, ẩn chữ cái (JS gắn ảnh bằng background-image) */
+.avatar.has-image {
+  background-position: center;
+  background-size: cover;
+  color: transparent;
+}
+
+.avatar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.avatar-actions .settings-note {
+  margin-bottom: 0;
+}
+
+/* --- Hàng ô tích (thông báo, xác thực 2 bước) ---
+   Mỗi ô là 1 nhãn bo góc; ô đang tích có viền và nền xanh (dùng :has(), không cần JS) */
+.toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.toggle-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 17px;
+  border: 1px solid #d1d5db;
+  border-radius: var(--radius);
+  background-color: var(--white);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
+}
+
+.toggle-option:has(input:checked) {
+  border-color: var(--primary);
+  background-color: var(--primary-light);
+  color: var(--primary-dark);
+  font-weight: 600;
+}
+
+.toggle-option:has(input:focus-visible) {
+  outline: 3px solid rgba(27, 160, 117, 0.45);
+  outline-offset: 2px;
+}
+
+.toggle-option input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+
+/* Ô thống kê bị ẩn ở trang cài đặt: display: grid ở trên thắng thuộc tính hidden nên phải ghi rõ */
+.stat-row[hidden] {
+  display: none;
+}
+
+/* Khung "Bạn chưa có lịch hẹn nào" (theo Figma): viền liền, biểu tượng trong vòng tròn xanh nhạt */
+.empty-box.empty-first {
+  border-style: solid;
+}
+
+.empty-box.empty-first > i {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background-color: #edfaf4;
+  color: var(--primary);
+  font-size: 28px;
+}
+
+.empty-box.empty-first h3 {
+  font-size: 22px;
+}
+
+
 /* =============== 7. RESPONSIVE =============== */
 @media (max-width: 992px) {
   .account-layout {
