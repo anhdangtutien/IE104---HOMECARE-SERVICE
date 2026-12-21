@@ -7,7 +7,8 @@
    GET   /api/bookings?doctorId=1&slots=1  -> các khung giờ đã có người đặt (không cần đăng nhập,
                                               chỉ trả ngày + giờ, không lộ thông tin bệnh nhân)
    GET   /api/bookings?code=HC123456        -> 1 lịch hẹn của mình
-   GET   /api/bookings                      -> lịch hẹn của mình (bác sĩ: lịch bệnh nhân đặt với mình)
+   GET   /api/bookings                      -> lịch hẹn của mình (bác sĩ: lịch bệnh nhân đặt với mình,
+                                              mã bác sĩ lấy theo tài khoản đang đăng nhập)
    POST  /api/bookings   { ...thông tin }   -> tạo lịch hẹn mới (BẮT BUỘC đăng nhập)
    PATCH /api/bookings   { code, status }   -> hủy / xác nhận / hoàn thành lịch hẹn
    ========================================================= */
@@ -15,6 +16,7 @@
 const crypto = require("crypto");
 const db = require("./_lib/db");
 const catalog = require("./_lib/catalog");
+const doctors = require("./_lib/doctors");
 const { HttpError, sendJson, readJson, getQuery, handle } = require("./_lib/http");
 const auth = require("./_lib/auth");
 
@@ -81,12 +83,29 @@ function toClient(row) {
   };
 }
 
-// Người này có được xem / sửa lịch hẹn này không
+// Người này có được xem / sửa lịch hẹn này không:
+// bác sĩ chỉ thấy lịch bệnh nhân đặt với CHÍNH MÌNH, khách hàng chỉ thấy lịch mình đặt
 function canAccess(session, row) {
   if (session.role === "bac-si") {
-    return true; // bác sĩ được xem lịch hẹn của bệnh nhân
+    return Number(row.doctor_id) === doctors.getDoctorId(session);
   }
   return row.user_id === session.uid;
+}
+
+// Thứ trong tuần của "2026-12-25" (0 = Chủ nhật ... 6 = Thứ 7), không phụ thuộc múi giờ máy chủ
+function weekdayOf(dateKey) {
+  return new Date(dateKey + "T00:00:00Z").getUTCDay();
+}
+
+/* Lịch đã qua ngày khám mà bác sĩ vẫn chưa xác nhận -> tự chuyển sang "Đã hủy",
+   để không còn lịch "Chờ xác nhận" nằm ở quá khứ. Chạy trước mỗi lần đọc / sửa lịch hẹn.
+   (Lịch đã xác nhận thì giữ nguyên, chờ bác sĩ bấm "Đã khám xong".) */
+async function expireOldBookings() {
+  try {
+    await db.update("bookings", { status: "cho-xac-nhan", booking_date: { lt: vnDateKey(0) } }, { status: "da-huy" });
+  } catch (error) {
+    // Không dọn được cũng không sao, vẫn trả dữ liệu bình thường
+  }
 }
 
 async function findByCode(code) {
@@ -102,10 +121,11 @@ async function handleGet(req, res) {
 
   // 2.1. Khung giờ đã có người đặt của 1 bác sĩ (công khai)
   if (query.get("slots") !== null) {
-    const doctor = catalog.findDoctor(query.get("doctorId"));
-    if (doctor === null) {
+    const doctorId = Number(query.get("doctorId"));
+    if (Number.isInteger(doctorId) === false || doctorId <= 0) {
       throw new HttpError(400, "Không tìm thấy bác sĩ");
     }
+    const doctor = { id: doctorId };
     const rows = await db.select("bookings", {
       doctor_id: doctor.id,
       status: { neq: "da-huy" },
@@ -118,6 +138,7 @@ async function handleGet(req, res) {
   }
 
   const session = auth.requireUser(req);
+  await expireOldBookings();
 
   // 2.2. Một lịch hẹn theo mã
   const code = query.get("code");
@@ -131,10 +152,10 @@ async function handleGet(req, res) {
   }
 
   // 2.3. Danh sách lịch hẹn
+  // Bác sĩ: mã bác sĩ lấy từ phiên đăng nhập (không nhận mã do trình duyệt gửi lên)
   let filters = {};
   if (session.role === "bac-si") {
-    const requestedDoctorId = query.get("doctorId") ? Number(query.get("doctorId")) : catalog.DEMO_DOCTOR_ID;
-    filters = { doctor_id: requestedDoctorId };
+    filters = { doctor_id: doctors.getDoctorId(session) };
   } else {
     filters = { user_id: session.uid };
   }
@@ -153,10 +174,11 @@ async function handlePost(req, res) {
   }
   const body = await readJson(req);
 
-  // Bác sĩ và dịch vụ phải có thật
-  const doctor = catalog.findDoctor(body.doctorId, body);
+  // Bác sĩ và dịch vụ phải có thật. Giá khám và lịch làm việc lấy từ máy chủ
+  // (kể cả phần bác sĩ đã tự sửa ở trang hồ sơ), không lấy theo số liệu trình duyệt gửi lên
+  const doctor = await doctors.resolveDoctor(body.doctorId);
   if (doctor === null) {
-    throw new HttpError(400, "Không tìm thấy bác sĩ");
+    throw new HttpError(400, "Không tìm thấy bác sĩ này trên hệ thống. Vui lòng chọn lại bác sĩ.");
   }
   const service = catalog.findService(doctor, body.serviceId);
   if (service === null) {
@@ -171,6 +193,14 @@ async function handlePost(req, res) {
   const time = cleanText(body.time, 5);
   if (/^([01]\d|2[0-3]):[0-5]\d$/.test(time) === false) {
     throw new HttpError(400, "Giờ khám không hợp lệ");
+  }
+  // Phải đúng ngày bác sĩ có làm việc và đúng một khung giờ trong ca làm
+  // (bác sĩ có thể vừa đổi lịch làm việc trong lúc khách đang mở trang đặt lịch)
+  if (doctor.workDays.includes(weekdayOf(date)) === false) {
+    throw new HttpError(400, doctor.name + " không làm việc vào ngày này. Vui lòng quay lại chọn ngày khác.");
+  }
+  if (catalog.getTimeSlots(doctor).includes(time) === false) {
+    throw new HttpError(400, "Khung giờ " + time + " nằm ngoài ca làm việc của " + doctor.name + ". Vui lòng quay lại chọn giờ khác.");
   }
 
   const patientName = cleanText(body.patientName, 100);
@@ -265,6 +295,7 @@ async function handlePost(req, res) {
 async function handlePatch(req, res) {
   const session = auth.requireUser(req);
   const body = await readJson(req);
+  await expireOldBookings();
   const row = await findByCode(cleanText(body.code, 20));
 
   if (row === null || canAccess(session, row) === false) {

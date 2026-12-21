@@ -5,7 +5,8 @@
    file này được viết với sự hỗ trợ của AI.
 
    GET  /api/auth                      -> người đang đăng nhập + cấu hình máy chủ
-   POST /api/auth?action=send-otp      { phone }               -> tạo và "gửi" mã OTP
+   GET  /api/auth?action=doctors       -> bác sĩ tự đăng ký + phần bác sĩ mẫu đã tự sửa (xem _lib/doctors.js)
+   POST /api/auth?action=send-otp      { phone, role }         -> tạo và "gửi" mã OTP
    POST /api/auth?action=verify-otp    { phone, code, role }   -> kiểm tra mã, đăng nhập
    POST /api/auth?action=change-password { currentPassword, newPassword } -> đổi mật khẩu (trang Cài đặt tài khoản)
    POST /api/auth?action=logout                                -> đăng xuất
@@ -17,6 +18,8 @@
 
 const db = require("./_lib/db");
 const vnpay = require("./_lib/vnpay");
+const catalog = require("./_lib/catalog");
+const doctors = require("./_lib/doctors");
 const { HttpError, sendJson, readJson, getQuery, handle } = require("./_lib/http");
 const auth = require("./_lib/auth");
 
@@ -24,53 +27,63 @@ const OTP_LIFETIME = 5 * 60 * 1000;      // mã có hạn 5 phút
 const RESEND_WAIT = 60 * 1000;           // 60 giây mới được gửi lại
 const MAX_ATTEMPTS = 5;                  // nhập sai tối đa 5 lần
 
-// Sinh ID số nguyên cố định (>= 1000) từ UUID để dùng chung giữa mọi thiết bị
-function doctorIdFromUid(uid) {
-  const hex = String(uid || "").replace(/[^0-9a-f]/gi, "").slice(0, 8);
-  const num = hex ? parseInt(hex, 16) : 0;
-  return 1000 + (num % 900000);
-}
+const ROLE_NAMES = { "bac-si": "Bác sĩ", "khach-hang": "Khách hàng" };
+const DOCTOR_NOT_REGISTERED = "Số điện thoại này chưa đăng ký tài khoản Bác sĩ. Vui lòng đăng ký hồ sơ bác sĩ trước khi đăng nhập.";
 
 // Chỉ trả về những thông tin cần thiết của tài khoản
 function publicUser(user) {
   const uid = user.id || user.uid;
-  return {
+  // Bác sĩ mẫu (api/_lib/catalog.js): tên và mã bác sĩ lấy theo danh sách mẫu
+  const sample = user.role === "bac-si" ? catalog.findDoctorByPhone(user.phone) : null;
+  const result = {
     id: uid,
     phone: user.phone,
     role: user.role,
-    name: user.name || null,
-    doctorId: user.role === "bac-si" ? doctorIdFromUid(uid) : null,
+    name: sample !== null ? sample.name : (user.name || null),
+    doctorId: doctors.getDoctorId(user),
     profile: user.profile || {}
   };
+  if (user.role === "bac-si") {
+    // false = bác sĩ tự đăng ký chưa điền Hồ sơ hành nghề -> chưa hiện cho bệnh nhân
+    result.profileComplete = sample !== null || doctors.isProfileComplete(user);
+  }
+  return result;
 }
 
-// Danh sách công khai cho bệnh nhân xem/đặt lịch (tuyệt đối không trả SĐT hay mật khẩu)
-function publicDoctor(row) {
-  const p = row.profile || {};
-  const rawName = String(row.name || "").trim();
-  const isNurse = p.type === "dieu-duong";
-  const hasTitle = /^(BS\.|ThS\.|ĐD\.)/i.test(rawName);
-  const name = hasTitle ? rawName : (isNurse ? "ĐD. " : "BS. ") + rawName;
-  const words = rawName.split(/\s+/).filter(Boolean);
-  const letter = words.length > 0 ? words[words.length - 1].charAt(0).toUpperCase() : "B";
-  return {
-    id: doctorIdFromUid(row.id),
-    name: name,
-    letter: letter,
-    type: isNurse ? "dieu-duong" : "bac-si",
-    specialty: p.specialty || (isNurse ? "Chăm sóc & Điều dưỡng tại nhà" : "Nội tổng quát & Đa khoa"),
-    rating: 5.0,
-    visits: 0,
-    experience: Number.isInteger(p.experience) ? p.experience : 5,
-    workplace: p.workplace || "Phòng khám Đa khoa HomeCare",
-    treats: p.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
-    bio: p.bio || "",
-    workDays: Array.isArray(p.workDays) && p.workDays.length > 0 ? p.workDays : [1, 2, 3, 4, 5, 6],
-    startTime: p.startTime || "08:00",
-    endTime: p.endTime || "17:00",
-    price: Number.isInteger(p.price) ? p.price : 300000,
-    area: p.area || "TP. Hồ Chí Minh"
-  };
+// Tài khoản dùng thử: 12 bác sĩ mẫu và khách hàng mẫu (mật khẩu catalog.DEMO_PASSWORD).
+// Trả về họ tên của tài khoản dùng thử, không phải tài khoản dùng thử thì null
+function getDemoName(phone, role) {
+  if (role === "bac-si") {
+    const sample = catalog.findDoctorByPhone(phone);
+    return sample !== null ? sample.name : null;
+  }
+  return phone === catalog.DEMO_CUSTOMER.phone ? catalog.DEMO_CUSTOMER.name : null;
+}
+
+// Tạo dòng trong bảng users cho tài khoản dùng thử ở lần đăng nhập đầu tiên
+async function createDemoUser(phone, role) {
+  return db.insert("users", {
+    phone: phone,
+    role: role,
+    name: getDemoName(phone, role),
+    password_hash: auth.hashPassword(catalog.DEMO_PASSWORD),
+    last_login_at: new Date().toISOString()
+  });
+}
+
+/* Số điện thoại này đăng nhập vai trò Bác sĩ được không.
+   Bác sĩ phải đăng ký hồ sơ (kèm chứng chỉ hành nghề) trước: số lạ không được tự tạo tài khoản bác sĩ
+   chỉ bằng mã OTP. Trả về dòng trong bảng users (bác sĩ mẫu chưa đăng nhập lần nào thì null). */
+async function requireDoctorAccount(phone) {
+  const rows = await db.select("users", { phone: phone, role: "bac-si" }, { limit: 1 });
+  const row = rows[0] || null;
+  if (catalog.findDoctorByPhone(phone) !== null) {
+    return row;
+  }
+  if (row === null || doctors.isRegisteredDoctor(row) === false) {
+    throw new HttpError(400, DOCTOR_NOT_REGISTERED);
+  }
+  return row;
 }
 
 async function sendOtp(req, res) {
@@ -79,6 +92,11 @@ async function sendOtp(req, res) {
 
   if (auth.isValidPhone(phone) === false) {
     throw new HttpError(400, "Số điện thoại phải gồm đúng 10 hoặc 11 chữ số");
+  }
+
+  // Vai trò Bác sĩ: kiểm tra đã đăng ký chưa TRƯỚC khi gửi mã, để người dùng biết ngay
+  if (body.role === "bac-si") {
+    await requireDoctorAccount(phone);
   }
 
   // Chống spam: mỗi số chỉ được xin mã 1 lần / 60 giây
@@ -138,24 +156,37 @@ async function verifyOtp(req, res) {
     throw new HttpError(400, left > 0 ? "Mã OTP không đúng (còn " + left + " lần thử)" : "Mã OTP không đúng, vui lòng gửi lại mã mới");
   }
 
-  // Đúng mã: đánh dấu đã dùng
+  // Tìm tài khoản khớp cả SĐT lẫn vai trò đang chọn (kiểm tra TRƯỚC khi đánh dấu mã đã dùng,
+  // để chọn nhầm vai trò thì chỉ cần đổi vai trò rồi nhập lại đúng mã đó)
+  let existing;
+  if (role === "bac-si") {
+    existing = await requireDoctorAccount(phone);
+  } else {
+    const rows = await db.select("users", { phone: phone, role: role }, { limit: 1 });
+    existing = rows[0] || null;
+    if (existing === null && getDemoName(phone, role) === null) {
+      // SĐT đã là tài khoản Bác sĩ -> báo rõ, không tự tạo thêm tài khoản Khách hàng
+      const doctorRows = await db.select("users", { phone: phone, role: "bac-si" }, { limit: 1 });
+      const isDoctorPhone = catalog.findDoctorByPhone(phone) !== null ||
+        (doctorRows.length > 0 && doctors.isRegisteredDoctor(doctorRows[0]));
+      if (isDoctorPhone) {
+        throw new HttpError(400, "Số điện thoại này chỉ mới đăng ký tài khoản Bác sĩ, chưa đăng ký tài khoản Khách hàng.");
+      }
+    }
+  }
+
+  // Đúng mã và đúng vai trò: đánh dấu mã đã dùng
   await db.update("otp_codes", { id: otp.id }, { used: true });
 
-  // Tìm tài khoản khớp cả SĐT lẫn vai trò đang chọn
-  const matchedUsers = await db.select("users", { phone: phone, role: role }, { limit: 1 });
   let user;
-  if (matchedUsers.length > 0) {
-    const updated = await db.update("users", { id: matchedUsers[0].id }, { last_login_at: new Date().toISOString() });
-    user = updated[0] || matchedUsers[0];
+  if (existing !== null) {
+    const updated = await db.update("users", { id: existing.id }, { last_login_at: new Date().toISOString() });
+    user = updated[0] || existing;
+  } else if (getDemoName(phone, role) !== null) {
+    // Tài khoản dùng thử (bác sĩ mẫu / khách hàng mẫu) đăng nhập lần đầu
+    user = await createDemoUser(phone, role);
   } else {
-    // Nếu SĐT đã tồn tại nhưng chỉ mới ở vai trò kia -> báo lỗi rõ ràng, không tạo tự động
-    const otherUsers = await db.select("users", { phone: phone }, { limit: 1 });
-    if (otherUsers.length > 0) {
-      const registeredVN = otherUsers[0].role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-      const selectedVN = role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-      throw new HttpError(400, "Số điện thoại này chỉ mới đăng ký tài khoản " + registeredVN + ", chưa đăng ký tài khoản " + selectedVN + ".");
-    }
-    // Tài khoản mới hoàn toàn: đăng nhập lần đầu qua OTP
+    // Khách hàng mới hoàn toàn: đăng nhập lần đầu qua OTP là có tài khoản
     user = await db.insert("users", { phone: phone, role: role, last_login_at: new Date().toISOString() });
   }
 
@@ -167,9 +198,12 @@ async function register(req, res) {
   const body = await readJson(req);
   const phone = auth.normalizePhone(body.phone);
   const password = String(body.password || "");
-  const name = body.name ? String(body.name).trim() : null;
+  const name = String(body.name || "").trim().slice(0, 100);
   const role = body.role === "bac-si" ? "bac-si" : "khach-hang";
 
+  if (name.length < 2) {
+    throw new HttpError(400, "Vui lòng nhập họ và tên");
+  }
   if (auth.isValidPhone(phone) === false) {
     throw new HttpError(400, "Số điện thoại phải gồm đúng 10 hoặc 11 chữ số");
   }
@@ -178,24 +212,32 @@ async function register(req, res) {
   }
 
   // Chỉ chặn trùng khi SĐT đã đăng ký trong CÙNG vai trò; khác vai trò vẫn cho phép đăng ký độc lập
+  const alreadyRegistered = "Số điện thoại này đã được đăng ký tài khoản " + ROLE_NAMES[role] + ". Vui lòng đăng nhập.";
+  if (getDemoName(phone, role) !== null) {
+    throw new HttpError(400, alreadyRegistered);      // số của tài khoản dùng thử
+  }
   const existingSameRole = await db.select("users", { phone: phone, role: role }, { limit: 1 });
-  if (existingSameRole.length > 0) {
-    const regRole = role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-    throw new HttpError(400, "Số điện thoại này đã được đăng ký tài khoản " + regRole + ". Vui lòng đăng nhập.");
+  const existing = existingSameRole[0] || null;
+  // Dòng vai trò bác sĩ chưa có họ tên (bản cũ từng cho số lạ đăng nhập OTP) = chưa đăng ký -> cho đăng ký tiếp
+  const isUnfinishedDoctor = existing !== null && role === "bac-si" && doctors.isRegisteredDoctor(existing) === false;
+  if (existing !== null && isUnfinishedDoctor === false) {
+    throw new HttpError(400, alreadyRegistered);
   }
 
   const password_hash = auth.hashPassword(password);
   const initialProfile = role === "bac-si" && body.profile ? sanitizeDoctorProfile(body.profile) : {};
-  let user;
   try {
-    user = await db.insert("users", {
-      phone: phone,
-      name: name,
-      role: role,
-      password_hash: password_hash,
-      profile: initialProfile,
-      last_login_at: new Date().toISOString()
-    });
+    if (isUnfinishedDoctor) {
+      await db.update("users", { id: existing.id }, { name: name, password_hash: password_hash, profile: initialProfile });
+    } else {
+      await db.insert("users", {
+        phone: phone,
+        name: name,
+        role: role,
+        password_hash: password_hash,
+        profile: initialProfile
+      });
+    }
   } catch (error) {
     if (error instanceof db.ConflictError) {
       throw new HttpError(409, "Cơ sở dữ liệu Supabase chưa mở ràng buộc UNIQUE (phone, role). Hãy chạy lệnh ALTER TABLE trong Supabase SQL Editor rồi thử lại.");
@@ -203,8 +245,9 @@ async function register(req, res) {
     throw error;
   }
 
-  auth.setSessionCookie(req, res, auth.createSessionToken(user));
-  sendJson(res, 200, { ok: true, user: publicUser(user) });
+  // Không tạo phiên đăng nhập ở đây: trang đăng ký chuyển sang trang đăng nhập để người dùng tự đăng nhập.
+  // (Nếu tạo phiên, cookie sẽ thuộc tài khoản mới trong khi trình duyệt vẫn hiện tài khoản cũ.)
+  sendJson(res, 200, { ok: true });
 }
 
 async function loginPassword(req, res) {
@@ -221,14 +264,29 @@ async function loginPassword(req, res) {
   }
 
   const found = await db.select("users", { phone: phone, role: role }, { limit: 1 });
-  const user = found[0];
+  let user = found[0];
+  const isDemo = getDemoName(phone, role) !== null;
+
+  // Tài khoản dùng thử đăng nhập lần đầu: tạo dòng trong bảng users với mật khẩu dùng thử
+  if (user === undefined && isDemo) {
+    if (password !== catalog.DEMO_PASSWORD) {
+      throw new HttpError(400, "Mật khẩu không chính xác");
+    }
+    user = await createDemoUser(phone, role);
+  }
+
+  // Dòng vai trò bác sĩ chưa có họ tên = chưa đăng ký hồ sơ -> coi như chưa có tài khoản
+  if (user !== undefined && role === "bac-si" && doctors.isRegisteredDoctor(user) === false) {
+    user = undefined;
+  }
 
   if (user === undefined) {
-    const anyWithPhone = await db.select("users", { phone: phone }, { limit: 1 });
-    if (anyWithPhone.length > 0) {
-      const registeredVN = anyWithPhone[0].role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-      const selectedVN = role === "bac-si" ? "Bác sĩ" : "Khách hàng";
-      throw new HttpError(400, "Số điện thoại này chỉ mới đăng ký tài khoản " + registeredVN + ", chưa đăng ký tài khoản " + selectedVN + ".");
+    const otherRole = role === "bac-si" ? "khach-hang" : "bac-si";
+    const otherRows = await db.select("users", { phone: phone, role: otherRole }, { limit: 1 });
+    const hasOther = getDemoName(phone, otherRole) !== null ||
+      (otherRows.length > 0 && (otherRole === "khach-hang" || doctors.isRegisteredDoctor(otherRows[0])));
+    if (hasOther) {
+      throw new HttpError(400, "Số điện thoại này chỉ mới đăng ký tài khoản " + ROLE_NAMES[otherRole] + ", chưa đăng ký tài khoản " + ROLE_NAMES[role] + ".");
     }
     throw new HttpError(400, "Số điện thoại này chưa được đăng ký trong hệ thống");
   }
@@ -339,13 +397,17 @@ async function updateProfile(req, res) {
 
   const rows = await db.select("users", { id: session.uid }, { limit: 1 });
   const existing = rows[0];
-  if (existing === undefined) {
+  if (existing === undefined || doctors.isRegisteredDoctor(existing) === false) {
     throw new HttpError(404, "Không tìm thấy tài khoản bác sĩ");
   }
 
   const merged = Object.assign({}, existing.profile || {}, cleanChanges);
-  await db.update("users", { id: session.uid }, { profile: merged });
-  sendJson(res, 200, { ok: true, profile: merged });
+  // Sửa giờ bắt đầu hoặc giờ kết thúc riêng lẻ cũng phải ra ca làm dài ít nhất 1 tiếng
+  if (merged.startTime && merged.endTime && toMinutes(merged.endTime) - toMinutes(merged.startTime) < 60) {
+    throw new HttpError(400, "Ca làm việc phải dài ít nhất 1 tiếng");
+  }
+  const updated = await db.update("users", { id: session.uid }, { profile: merged });
+  sendJson(res, 200, { ok: true, profile: merged, user: publicUser(updated[0] || Object.assign({}, existing, { profile: merged })) });
 }
 
 /* Đổi mật khẩu (trang Cài đặt tài khoản – theo Figma).
@@ -387,22 +449,27 @@ const handler = handle(async function (req, res) {
 
   if (req.method === "GET") {
     if (action === "doctors") {
-      const rows = await db.select("users", { role: "bac-si" }, { order: "created_at.asc", limit: 100 });
-      const doctors = rows
-        .filter(function (row) { return row.name && String(row.name).trim() !== ""; })
-        .map(publicDoctor);
-      sendJson(res, 200, { doctors: doctors });
+      sendJson(res, 200, { doctors: await doctors.listPublicDoctors() });
       return;
     }
 
     const session = auth.getSessionUser(req);
     let userData = null;
+    let notice = null;
     if (session !== null) {
       const rows = await db.select("users", { id: session.uid }, { limit: 1 });
-      userData = publicUser(rows[0] || session);
+      const row = rows[0] || session;
+      if (session.role === "bac-si" && doctors.isRegisteredDoctor(row) === false) {
+        // Phiên cũ của tài khoản bác sĩ chưa đăng ký hồ sơ -> không còn hợp lệ, xóa cookie
+        auth.clearSessionCookie(req, res);
+        notice = "chua-dang-ky";
+      } else {
+        userData = publicUser(row);
+      }
     }
     sendJson(res, 200, {
       user: userData,
+      notice: notice,
       config: { otpDemo: auth.OTP_DEMO, storage: db.storageName, vnpay: vnpay.isConfigured() }
     });
     return;
@@ -437,5 +504,3 @@ const handler = handle(async function (req, res) {
 
 module.exports = handler;
 module.exports.sanitizeDoctorProfile = sanitizeDoctorProfile;
-module.exports.doctorIdFromUid = doctorIdFromUid;
-module.exports.publicDoctor = publicDoctor;
