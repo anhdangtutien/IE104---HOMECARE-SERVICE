@@ -485,6 +485,22 @@ body {
   font-size: 13px;
 }
 
+/* Khung nhắc việc cần làm (màu cam), cùng bố cục với khung thông báo thành công */
+.notice-warning {
+  border-color: var(--accent);
+  background-color: var(--accent-light);
+}
+
+.notice-warning .notice-icon {
+  background-color: var(--accent);
+}
+
+.notice-text a {
+  color: var(--primary-dark);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 /* Người dùng tắt hiệu ứng chuyển động -> bỏ hiệu ứng hiện popup */
 @media (prefers-reduced-motion: reduce) {
   .popup-overlay,

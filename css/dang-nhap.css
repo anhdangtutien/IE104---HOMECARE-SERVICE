@@ -36,7 +36,6 @@
   flex-shrink: 0;              /* không bị co lại */
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: 40px;
   padding: 40px;
   background: linear-gradient(160deg, #0c9a72, #05604b);
@@ -73,21 +72,29 @@
   z-index: 1;
 }
 
+/* Theo Figma: khối giới thiệu luôn cách mép trên của khung 241px, danh sách tiện ích bám đáy khung.
+   Khung cao lên (hiện ô nhập mã OTP, tab mật khẩu) thì khối giới thiệu vẫn đứng yên, không trôi xuống giữa */
+.login-intro {
+  margin-top: 121px;           /* 40 (padding) + 40 (logo) + 40 (gap) + 121 = 241 */
+}
+
+.login-features {
+  margin-top: auto;
+}
+
 .login-logo {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: -0.3px;
+  font-size: 20px;             /* theo Figma: Be Vietnam Pro Bold 20 */
+  font-weight: 700;
 }
 
 .login-logo-icon {
-  width: 38px;
-  height: 38px;
+  width: 40px;                 /* theo Figma: ô 40 x 40, không viền */
+  height: 40px;
   border-radius: 10px;
   background-color: var(--primary);
-  border: 1px solid rgba(255, 255, 255, 0.22);
   font-size: 18px;
   color: var(--white);
   display: flex;
@@ -528,6 +535,11 @@
 
 /* Màn hình nhỏ: 2 cột -> xếp chồng, ẩn bớt chữ ở cột trái */
 @media (max-width: 860px) {
+  /* Cột giới thiệu xếp lên trên form: không cần khoảng cách cố định nữa */
+  .login-intro {
+    margin-top: 0;
+  }
+
   .login-card {
     flex-direction: column;
   }

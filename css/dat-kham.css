@@ -434,6 +434,11 @@
   margin-bottom: 4px;
 }
 
+/* Dòng cuối không cần khoảng cách dưới (theo Figma: thẻ bác sĩ cao 224px) */
+.doctor-info p:last-child {
+  margin-bottom: 0;
+}
+
 .doctor-info .label {
   color: var(--text-light);
 }

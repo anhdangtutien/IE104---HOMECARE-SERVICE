@@ -301,7 +301,9 @@ textarea.form-control {
   color: var(--text-light);
 }
 
-.empty-box i {
+/* Chỉ icon lớn nằm NGAY trong khung (dấu >). Icon nhỏ bên trong nút bấm giữ nguyên cỡ của nút,
+   nếu không nút sẽ bị icon 40px đẩy cao gấp đôi */
+.empty-box > i {
   display: block;
   margin-bottom: 12px;
   font-size: 40px;

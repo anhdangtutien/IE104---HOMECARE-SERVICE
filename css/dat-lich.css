@@ -443,3 +443,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =============== KHUNG "VUI LÒNG ĐĂNG NHẬP ĐỂ ĐẶT LỊCH KHÁM" ===============
+   Theo Figma "Book – Chưa đăng nhập": khung cách mép trên 56px, nút to hơn nút thường */
+#booking-area > .empty-box {
+  padding-top: 56px;
+}
+
+#booking-area > .empty-box .btn {
+  gap: 10px;
+  padding: 14px 28px;
+}

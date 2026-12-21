@@ -427,6 +427,27 @@ a.slot:hover {
   border-bottom: 1px solid var(--border);
 }
 
+/* Bác sĩ chưa có đánh giá nào */
+.review-list li.review-empty {
+  padding: 28px 0 8px;
+  text-align: center;
+  color: var(--text-light);
+}
+
+.review-empty i {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 32px;
+  color: var(--primary);
+}
+
+.review-empty strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 16px;
+}
+
 .review-list li:last-child {
   border-bottom: none;
 }
