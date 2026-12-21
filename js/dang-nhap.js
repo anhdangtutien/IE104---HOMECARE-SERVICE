@@ -111,8 +111,26 @@ function goToNextPage() {
   window.location.href = isSafe ? nextPage : "index.html";
 }
 
+/* Đăng nhập thành công (theo Figma):
+   - Bác sĩ    : vào thẳng khu làm việc (Lịch hẹn bệnh nhân), không qua trang của khách hàng
+   - Khách hàng: hiện popup "Đăng nhập thành công", bấm OK rồi mới chuyển trang */
+function finishLogin(role) {
+  if (role === "bac-si") {
+    window.location.href = "ho-so.html#lich-kham";
+    return;
+  }
+  showPopup({
+    type: "success",
+    title: "Đăng nhập thành công",
+    message: "Chào mừng bạn quay lại HomeCare!",
+    confirmText: "OK"
+  }).then(goToNextPage);
+}
+
 // Lưu tài khoản vào localStorage để header hiện tên, trang hồ sơ biết vai trò
 function saveUser(user) {
+  // Ghi lại thời điểm đăng nhập -> trang Cài đặt tài khoản hiện "Lần đăng nhập gần nhất"
+  user.lastLoginAt = Date.now();
   try {
     localStorage.setItem("homecare_user", JSON.stringify(user));
   } catch (error) {
@@ -233,8 +251,7 @@ loginForm.addEventListener("submit", async function (event) {
       localStorage.setItem("homecare_doctor_profile", JSON.stringify(newDoc));
     }
 
-    alert("Đăng nhập thành công! Chào mừng " + (serverUser.name || serverUser.phone) + " (" + roleName + ").");
-    goToNextPage();
+    finishLogin(selectedRole);
     return;
   }
 
@@ -248,7 +265,7 @@ loginForm.addEventListener("submit", async function (event) {
 
   const defaultAccounts = [
     { phone: "0912345678", email: "khachhang@gmail.com", fullname: "Nguyễn Văn A", password: "password123", role: "khach-hang" },
-    { phone: "0901234567", email: "bacsi@gmail.com", fullname: "ThS.BS Trần Ngọc C", password: "password123", role: "bac-si" }
+    { phone: "0901234567", email: "bacsi@gmail.com", fullname: "ThS.BS Trần Ngọc T", password: "password123", role: "bac-si" }
   ];
 
   // 1. Tìm tất cả tài khoản trùng số điện thoại hoặc email
@@ -329,8 +346,7 @@ loginForm.addEventListener("submit", async function (event) {
     localStorage.setItem("homecare_doctor_profile", JSON.stringify(newDoc));
   }
 
-  alert("Đăng nhập thành công! Chào mừng " + (matched.fullname || username) + " (" + roleName + ").");
-  goToNextPage();
+  finishLogin(selectedRole);
 });
 
 
@@ -518,7 +534,7 @@ async function verifyOtp() {
       verified: true            // đã xác thực số điện thoại -> được đặt lịch
     });
 
-    goToNextPage();
+    finishLogin(otpRole);
   } catch (error) {
     setLoading(false, "Xác nhận đăng nhập");
     showError("otp-code-box", "otp-code-error", error.message);
@@ -604,6 +620,6 @@ const comingSoonItems = document.querySelectorAll(".coming-soon");
 for (const item of comingSoonItems) {
   item.addEventListener("click", function (event) {
     event.preventDefault();   // link "#" không nhảy lên đầu trang
-    alert("Chức năng này đang được phát triển!");
+    showComingSoon();         // popup "Sắp ra mắt" (js/tien-ich.js)
   });
 }

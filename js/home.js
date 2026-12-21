@@ -78,7 +78,7 @@ const SEARCH_PAGES = [
     icon: "fa-solid fa-house-medical",
     keywords: "bac si den nha kham benh"
   },
-  { text: "Gọi video với bác sĩ", type: "Dịch vụ", link: "dich-vu.html#goi-video", icon: "fa-solid fa-video", keywords: "tu van online truc tuyen" },
+  { text: "Tư vấn online", type: "Dịch vụ", link: "dich-vu.html#goi-video", icon: "fa-solid fa-video", keywords: "tu van online truc tuyen goi video" },
   {
     text: isDoctorUser ? "Xét nghiệm tại nhà" : "Đặt lịch xét nghiệm tại nhà",
     type: "Dịch vụ",

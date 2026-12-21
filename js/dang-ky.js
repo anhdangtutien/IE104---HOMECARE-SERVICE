@@ -482,7 +482,17 @@ registerForm.addEventListener("submit", async function (event) {
   submitButton.disabled = false;
   submitButton.textContent = originalText;
 
-  alert("Đăng ký thành công! Chào mừng " + fullname + " đến với HomeCare. Chuyển sang trang đăng nhập...");
-  window.location.href = "dang-nhap.html?phone=" + encodeURIComponent(phone) + "&method=password&role=" + encodeURIComponent(role);
+  // Popup "Đăng ký thành công" (theo Figma), bấm OK thì sang trang đăng nhập đúng vai trò.
+  // Tài khoản bác sĩ có thêm lời nhắn về việc duyệt hồ sơ
+  showPopup({
+    type: "success",
+    title: "Đăng ký thành công",
+    message: role === "bac-si"
+      ? "Hồ sơ của bạn đang chờ HomeCare duyệt trong 1–3 ngày làm việc. Sau khi được duyệt, bạn đăng nhập với vai trò Bác sĩ."
+      : "Chào mừng bạn đến với HomeCare.",
+    confirmText: "OK"
+  }).then(function () {
+    window.location.href = "dang-nhap.html?phone=" + encodeURIComponent(phone) + "&method=password&role=" + encodeURIComponent(role);
+  });
 });
 

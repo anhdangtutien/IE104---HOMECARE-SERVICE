@@ -14,7 +14,7 @@ const carePackages = [
   {
     id: "co-ban", name: "Cơ bản", icon: "fa-solid fa-heart-pulse", monthly: 590000,
     forWho: "Người khỏe mạnh muốn theo dõi sức khỏe định kỳ",
-    features: ["1 lượt khám tại nhà mỗi tháng", "Đo huyết áp, đường huyết, SpO2", "2 lần tư vấn video", "Báo cáo sức khỏe hằng tháng"]
+    features: ["1 lượt khám tại nhà mỗi tháng", "Đo huyết áp, đường huyết, SpO2", "2 lần tư vấn online", "Báo cáo sức khỏe hằng tháng"]
   },
   {
     id: "nguoi-cao-tuoi", name: "Người cao tuổi", icon: "fa-solid fa-person-cane", monthly: 1290000, popular: true,
@@ -29,7 +29,7 @@ const carePackages = [
   {
     id: "gia-dinh", name: "Gia đình", icon: "fa-solid fa-people-roof", monthly: 1990000,
     forWho: "Gia đình tối đa 4 thành viên",
-    features: ["4 lượt khám tại nhà mỗi tháng", "Tư vấn video không giới hạn", "Giảm 20% mọi xét nghiệm", "Bác sĩ gia đình riêng", "Hotline ưu tiên 24/7"]
+    features: ["4 lượt khám tại nhà mỗi tháng", "Tư vấn online không giới hạn", "Giảm 20% mọi xét nghiệm", "Bác sĩ gia đình riêng", "Hotline ưu tiên 24/7"]
   }
 ];
 

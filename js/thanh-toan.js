@@ -25,7 +25,8 @@ let payService = null;
 if (pendingBooking !== null) {
   payDoctor = findDoctor(pendingBooking.doctorId);
   if (payDoctor !== null) {
-    payService = findService(payDoctor, pendingBooking.serviceId);
+    // Chỉ nhận các gói đang mở đặt lịch. Đơn tạm còn giữ gói cũ đã ngừng -> coi như chưa có đơn
+    payService = findBookableService(payDoctor, pendingBooking.serviceId);
   }
 }
 
@@ -49,6 +50,7 @@ const payDetail = document.getElementById("pay-detail");
 const promoInput = document.getElementById("promo-input");
 const promoButton = document.getElementById("promo-button");
 const promoMessage = document.getElementById("promo-message");
+const promoHint = document.getElementById("promo-hint");
 const agreeCheckbox = document.getElementById("agree-checkbox");
 const agreeError = document.getElementById("agree-error");
 const confirmButton = document.getElementById("confirm-button");
@@ -63,8 +65,9 @@ function getPaymentMethod() {
 }
 
 function getFullAddress(booking) {
-  if (!booking.street) {
-    return "Tư vấn qua video (link gửi qua SMS)";
+  // Gói không đến nhà (tư vấn online, khám tại trung tâm, kê thuốc): hiện hình thức khám thay địa chỉ
+  if (isHomeService(payService) === false) {
+    return PLACE_DETAILS[payService.place];
   }
   return booking.street + ", " + booking.ward + ", TP. Thủ Đức";
 }
@@ -129,7 +132,7 @@ function renderAppointmentInfo() {
     <dl class="info-list">
       <dt>Dịch vụ</dt><dd>${payService.name}</dd>
       <dt>Thời gian</dt><dd>${pendingBooking.time} · ${formatDate(pendingBooking.date)}</dd>
-      <dt>Địa điểm</dt><dd>${escapeHTML(getFullAddress(pendingBooking))}</dd>
+      <dt>${isHomeService(payService) ? "Địa điểm" : "Hình thức"}</dt><dd>${escapeHTML(getFullAddress(pendingBooking))}</dd>
       <dt>Người được khám</dt><dd>${escapeHTML(pendingBooking.patientName)} (${escapeHTML(pendingBooking.relation)})</dd>
       <dt>Tài khoản đặt lịch</dt><dd>${escapeHTML(pendingBooking.accountPhone || "")}</dd>
       ${extraRows}
@@ -208,10 +211,15 @@ promoButton.addEventListener("click", function () {
   const code = promoInput.value.trim().toUpperCase();
   const subtotal = pendingBooking.servicePrice + pendingBooking.travelFee;
 
+  // Chưa gõ mã mà bấm "Áp dụng" (theo Figma "Payment – Chưa nhập mã giảm giá"):
+  // dòng báo lỗi kèm luôn mã dùng thử nên tạm ẩn dòng gợi ý bên dưới cho khỏi lặp
   if (code === "") {
-    showPromoMessage("Vui lòng nhập mã giảm giá", false);
+    showPromoMessage("Vui lòng nhập mã giảm giá trước khi bấm Áp dụng. Mã dùng thử: HOMECARE10, GIAM50K.", false);
+    promoHint.hidden = true;
+    promoInput.focus();
     return;
   }
+  promoHint.hidden = false;
 
   if (code === "HOMECARE10") {
     appliedPromo = code;
@@ -384,7 +392,7 @@ function showResult(booking, failMessage) {
     <dt>Bác sĩ</dt><dd>${escapeHTML(booking.doctorName)}</dd>
     <dt>Dịch vụ</dt><dd>${escapeHTML(booking.serviceName)}</dd>
     <dt>Thời gian</dt><dd>${booking.time} · ${formatDate(booking.date)}</dd>
-    <dt>Địa điểm</dt><dd>${escapeHTML(booking.address)}</dd>
+    <dt>${booking.isOnline ? "Hình thức" : "Địa điểm"}</dt><dd>${escapeHTML(booking.address)}</dd>
     ${symptomRow}
     <dt>Thanh toán</dt><dd>${escapeHTML(paymentText)}</dd>`;
 
@@ -430,7 +438,24 @@ async function showVnpayReturn() {
 
 
 /* ---------- 11. CHẠY KHI MỞ TRANG ---------- */
+// Tiền mặt chỉ áp dụng khi gặp trực tiếp bác sĩ (tại nhà / tại trung tâm).
+// Tư vấn online, kê thuốc theo đơn: khóa lựa chọn tiền mặt và chọn sẵn chuyển khoản (theo Figma)
+function lockCashIfNeeded() {
+  if (isCashAllowed(payService)) {
+    return;
+  }
+  const cashRadio = document.querySelector('input[name="payment"][value="cash"]');
+  const cashOption = cashRadio.closest(".pay-option");
+  cashRadio.disabled = true;
+  cashOption.classList.add("disabled");
+  cashOption.querySelector("small").textContent = "Không áp dụng cho " + payService.name.toLowerCase();
+  if (cashRadio.checked) {
+    document.querySelector('input[name="payment"][value="bank"]').checked = true;
+  }
+}
+
 function initPaymentPage() {
+  lockCashIfNeeded();
   renderAppointmentInfo();
   updateMoney();
   renderPayDetail();
@@ -479,7 +504,7 @@ if (isDoctorUser) {
   loadServerDoctors().then(function () {
     payDoctor = findDoctor(pendingBooking.doctorId);
     if (payDoctor !== null) {
-      payService = findService(payDoctor, pendingBooking.serviceId);
+      payService = findBookableService(payDoctor, pendingBooking.serviceId);
     }
     if (payDoctor !== null && payService !== null) {
       initPaymentPage();

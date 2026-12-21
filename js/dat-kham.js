@@ -20,8 +20,8 @@
 const doctors = [
   {
     id: 1,
-    name: "ThS. Trần Ngọc C",
-    letter: "C",
+    name: "ThS. Trần Ngọc T",
+    letter: "T",
     type: "bac-si",
     specialty: "Nội tổng quát & Lão khoa",
     rating: 4.9,
@@ -317,7 +317,6 @@ const searchForm = document.getElementById("search-form");
 const searchInput = document.getElementById("search-input");
 const tabButtons = document.querySelectorAll(".tab");
 const filterButton = document.getElementById("filter-button");
-const filterPanel = document.getElementById("filter-panel");
 const sortSelect = document.getElementById("sort-select");
 const specialtySelect = document.getElementById("specialty-select");
 
@@ -419,15 +418,21 @@ function renderDoctors() {
   // Không có kết quả
   // (Không chèn từ khóa người dùng gõ vào innerHTML, vì nếu họ gõ mã HTML
   //  thì trình duyệt sẽ chạy mã đó -> lỗi bảo mật XSS)
+  // Theo Figma "Find Doctor – Không có kết quả": vẫn hiện "Tìm thấy 0 kết quả",
+  // kèm nút "Xóa bộ lọc" để quay lại danh sách đầy đủ chỉ bằng 1 lần bấm
   if (filteredDoctors.length === 0) {
-    resultCount.textContent = "";
+    resultCount.textContent = "Tìm thấy 0 kết quả";
     doctorList.innerHTML = `
       <div class="empty-message">
-        <i class="fa-solid fa-user-doctor"></i>
-        Không tìm thấy kết quả phù hợp.<br>
-        Hãy thử từ khóa khác, chọn "Tất cả chuyên khoa" hoặc chuyển sang tab còn lại.
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <h3>Không tìm thấy bác sĩ phù hợp</h3>
+        <p>Thử đổi chuyên khoa, bỏ bớt bộ lọc hoặc tìm bằng từ khóa khác.</p>
+        <button type="button" class="btn btn-primary" id="clear-filters">Xóa bộ lọc</button>
       </div>
     `;
+    document.getElementById("clear-filters").addEventListener("click", function () {
+      resetFilters(true);
+    });
     pagination.innerHTML = "";
     return;
   }
@@ -506,7 +511,7 @@ function renderPagination(totalPages) {
    mang theo id của bác sĩ trên link: dat-lich.html?id=3 */
 function bookDoctor(id) {
   if (isDoctorUser) {
-    alert("Tài khoản bác sĩ không sử dụng chức năng đặt lịch khám.");
+    showPopup({ type: "info", title: "Tài khoản bác sĩ", message: "Tài khoản bác sĩ không sử dụng chức năng đặt lịch khám.", confirmText: "Đóng" });
     return;
   }
   window.location.href = "dat-lich.html?id=" + id;
@@ -543,10 +548,81 @@ for (const tab of tabButtons) {
   });
 }
 
-// Bấm "Bộ lọc" -> hiện / ẩn bảng lọc
+/* Bảng lọc nổi (theo Figma "Find Doctor – Bộ lọc mở"):
+   bấm "Bộ lọc" -> mở bảng dưới nút, nền phía sau mờ đi. Trong bảng chọn chuyên khoa + cách
+   sắp xếp rồi bấm "Áp dụng"; "Bỏ chọn tất cả" đưa cả 2 ô về mặc định.
+   Đóng bảng: bấm "Áp dụng", bấm ra nền mờ, bấm lại nút "Bộ lọc" hoặc phím Esc. */
+const filterWrap = document.getElementById("filter-wrap");
+const filterPopup = document.getElementById("filter-popup");
+const filterBackdrop = document.getElementById("filter-backdrop");
+const popupSpecialty = document.getElementById("popup-specialty");
+const popupSort = document.getElementById("popup-sort");
+
+function openFilterPopup() {
+  // Mở ra thì 2 ô hiện đúng lựa chọn đang áp dụng
+  popupSpecialty.value = currentSpecialty;
+  popupSort.value = currentSort;
+  filterPopup.hidden = false;
+  filterBackdrop.hidden = false;
+  filterWrap.classList.add("open");
+  filterButton.setAttribute("aria-expanded", "true");
+  popupSpecialty.focus();
+}
+
+function closeFilterPopup() {
+  if (filterPopup.hidden) {
+    return;
+  }
+  filterPopup.hidden = true;
+  filterBackdrop.hidden = true;
+  filterWrap.classList.remove("open");
+  filterButton.setAttribute("aria-expanded", "false");
+  filterButton.focus();
+}
+
+// Đặt lại bộ lọc. clearKeyword = true: xóa luôn từ khóa tìm kiếm (nút "Xóa bộ lọc")
+function resetFilters(clearKeyword) {
+  currentSpecialty = "";
+  currentSort = "default";
+  if (clearKeyword) {
+    currentKeyword = "";
+    searchInput.value = "";
+  }
+  specialtySelect.value = "";
+  sortSelect.value = "default";
+  currentPageNumber = 1;
+  renderDoctors();
+}
+
 filterButton.addEventListener("click", function () {
-  const isOpen = filterPanel.classList.toggle("show");
-  filterButton.setAttribute("aria-expanded", isOpen);
+  if (filterPopup.hidden) {
+    openFilterPopup();
+  } else {
+    closeFilterPopup();
+  }
+});
+
+filterBackdrop.addEventListener("click", closeFilterPopup);
+
+document.addEventListener("keydown", function (event) {
+  if (event.key === "Escape") {
+    closeFilterPopup();
+  }
+});
+
+document.getElementById("filter-apply").addEventListener("click", function () {
+  currentSpecialty = popupSpecialty.value;
+  currentSort = popupSort.value;
+  specialtySelect.value = currentSpecialty;      // thanh lọc nhanh hiện cùng lựa chọn
+  sortSelect.value = currentSort;
+  currentPageNumber = 1;
+  renderDoctors();
+  closeFilterPopup();
+});
+
+document.getElementById("filter-clear").addEventListener("click", function () {
+  resetFilters(false);
+  closeFilterPopup();
 });
 
 // Đổi kiểu sắp xếp
@@ -577,6 +653,10 @@ function renderSpecialtyOptions() {
     specialtySelect.appendChild(new Option(specialty, specialty));
   }
   specialtySelect.value = currentSpecialty;
+
+  // Ô chuyên khoa trong bảng lọc nổi dùng chung danh sách này
+  popupSpecialty.innerHTML = specialtySelect.innerHTML;
+  popupSpecialty.value = currentSpecialty;
 }
 
 specialtySelect.addEventListener("change", function () {

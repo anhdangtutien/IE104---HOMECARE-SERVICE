@@ -110,6 +110,9 @@ function bookingToAppointment(booking) {
     date: booking.date,
     time: booking.time,
     patientName: patientName,
+    patientOnly: booking.patientName,           // tên người được khám, không kèm quan hệ
+    relation: booking.relation || "Bản thân",   // người được khám là gì của người đặt
+    accountPhone: booking.accountPhone,         // tài khoản đã đặt lịch
     phone: booking.contactPhone || booking.accountPhone,
     address: booking.address,
     note: noteParts.join(". "),

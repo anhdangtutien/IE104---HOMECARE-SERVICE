@@ -27,43 +27,54 @@ function fillBasicInfo(doctor) {
   document.getElementById("doctor-avatar").textContent = doctor.letter;
   document.getElementById("doctor-name").textContent = doctor.name;
   document.getElementById("doctor-specialty").textContent = doctor.specialty;
-  document.getElementById("doctor-rating").textContent = (doctor.visits || 0) + " lượt khám";
+  // Theo Figma: "4.9 (128 lượt khám)"
+  document.getElementById("doctor-rating").textContent =
+    Number(doctor.rating || 5).toFixed(1) + " (" + (doctor.visits || 0) + " lượt khám)";
   document.getElementById("doctor-experience").textContent = doctor.experience + " năm kinh nghiệm";
   document.getElementById("doctor-workplace").textContent = doctor.workplace;
   document.getElementById("doctor-area").textContent = "Phục vụ tại " + doctor.area;
   document.getElementById("doctor-price").textContent = formatMoney(doctor.price);
 
   const bookButton = document.getElementById("book-button");
-  if (isDoctorUser) {
-    const breadcrumbListLink = document.querySelector('.profile-breadcrumb a[href="dat-kham.html"]');
-    if (breadcrumbListLink !== null) {
-      breadcrumbListLink.textContent = "Đội ngũ bác sĩ";
-    }
+  const onlineButton = document.getElementById("online-button");
 
+  if (isDoctorUser) {
+    /* Bác sĩ xem trước hồ sơ công khai của mình (theo Figma "Hồ sơ của tôi (xem trước)"):
+       - đường dẫn đầu trang đổi thành Khu làm việc > Hồ sơ của tôi > tên
+       - hiện khung "Chế độ xem trước"
+       - ẩn mọi nút đặt lịch và ô hotline đặt lịch (bác sĩ không đặt lịch) */
+    const crumbHome = document.getElementById("crumb-home");
+    const crumbList = document.getElementById("crumb-list");
+    if (crumbHome !== null && crumbList !== null) {
+      crumbHome.textContent = "Khu làm việc";
+      crumbHome.href = "ho-so.html#lich-kham";
+      crumbList.textContent = "Hồ sơ của tôi";
+      crumbList.href = "ho-so.html#ho-so-hanh-nghe";
+    }
+    document.getElementById("preview-notice").hidden = false;
     if (bookButton !== null) {
       bookButton.remove();
     }
-
-    const videoButton = document.querySelector('.profile-price a[href="dich-vu.html#goi-video"]');
-    if (videoButton !== null) {
-      videoButton.remove();
+    if (onlineButton !== null) {
+      onlineButton.remove();
     }
-
-    const priceBox = document.querySelector(".profile-price");
-    if (priceBox !== null && document.getElementById("doctor-view-note") === null) {
-      const note = document.createElement("p");
-      note.id = "doctor-view-note";
-      note.className = "note";
-      note.textContent = "Tài khoản bác sĩ chỉ xem hồ sơ, không đặt lịch khám.";
-      priceBox.appendChild(note);
+    const asideHotline = document.querySelector(".aside-hotline");
+    if (asideHotline !== null) {
+      asideHotline.remove();
     }
-
-    const asideHotlineNote = document.querySelector(".aside-hotline small");
-    if (asideHotlineNote !== null) {
-      asideHotlineNote.textContent = "Cần hỗ trợ?";
+  } else {
+    if (bookButton !== null) {
+      bookButton.href = "dat-lich.html?id=" + doctor.id;
     }
-  } else if (bookButton !== null) {
-    bookButton.href = "dat-lich.html?id=" + doctor.id;
+    // Nút "Tư vấn online": chỉ bác sĩ có gói này (điều dưỡng thì ẩn nút)
+    if (onlineButton !== null) {
+      const onlineService = getServices(doctor).find(function (service) { return service.place === "online"; });
+      if (onlineService === undefined) {
+        onlineButton.remove();
+      } else {
+        onlineButton.href = "dat-lich.html?id=" + doctor.id + "&dv=" + onlineService.id;
+      }
+    }
   }
 
   // Bác sĩ hay điều dưỡng -> chữ trên nút khác nhau
@@ -296,8 +307,22 @@ function showDoctorNotFound() {
       <i class="fa-solid fa-user-doctor"></i>
       <h3>Không tìm thấy bác sĩ</h3>
       <p>Đường dẫn không đúng hoặc bác sĩ không còn hoạt động.</p>
-      <a href="dat-kham.html" class="btn btn-primary">Xem danh sách bác sĩ</a>
+      ${isDoctorUser
+        ? `<a href="ho-so.html#lich-kham" class="btn btn-primary">Về khu làm việc</a>`
+        : `<a href="dat-kham.html" class="btn btn-primary">Xem danh sách bác sĩ</a>`}
     </div>`;
+}
+
+/* Bác sĩ xem trước hồ sơ của chính mình ("Hồ sơ của tôi"): nếu mã trên link chưa có trong danh sách
+   (tài khoản mới, máy chủ chưa công bố hồ sơ) thì lấy bản hồ sơ của tài khoản đang đăng nhập
+   theo số điện thoại, để trang xem trước không báo "Không tìm thấy bác sĩ". */
+function findOwnDoctor() {
+  if (isDoctorUser === false) {
+    return null;
+  }
+  const ownPhone = viewerUser.phone || viewerUser.username;
+  const own = doctorData.find(function (doctor) { return doctor.phone && doctor.phone === ownPhone; });
+  return own !== undefined ? own : null;
 }
 
 if (profileDoctor !== null) {
@@ -313,7 +338,7 @@ if (profileDoctor !== null) {
   }
 } else if (typeof loadServerDoctors === "function" && profileParams.get("id") !== null) {
   loadServerDoctors().then(function () {
-    profileDoctor = findDoctor(profileParams.get("id"));
+    profileDoctor = findDoctor(profileParams.get("id")) || findOwnDoctor();
     if (profileDoctor !== null) {
       renderProfilePage(profileDoctor);
     } else {
@@ -321,5 +346,10 @@ if (profileDoctor !== null) {
     }
   });
 } else {
-  showDoctorNotFound();
+  profileDoctor = findOwnDoctor();
+  if (profileDoctor !== null) {
+    renderProfilePage(profileDoctor);
+  } else {
+    showDoctorNotFound();
+  }
 }

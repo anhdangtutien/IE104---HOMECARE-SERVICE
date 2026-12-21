@@ -20,6 +20,7 @@ const bookingForm = document.getElementById("booking-form");
 const serviceOptions = document.getElementById("service-options");
 const dateOptions = document.getElementById("date-options");
 const slotOptions = document.getElementById("slot-options");
+const slotNote = document.getElementById("slot-note");
 
 const patientName = document.getElementById("patient-name");
 const patientPhone = document.getElementById("patient-phone");
@@ -57,7 +58,7 @@ function renderDoctorMini(doctor) {
     <div class="avatar">${doctor.letter}</div>
     <div class="doctor-mini-info">
       <h3>${doctor.name}</h3>
-      <p>${escapeHTML(doctor.specialty)} · ${escapeHTML(doctor.workplace)}</p>
+      <p>${escapeHTML(doctor.specialty)}</p>
     </div>
     <div class="doctor-mini-links">
       <a href="chi-tiet-bac-si.html?id=${doctor.id}" class="btn btn-outline btn-small">Xem hồ sơ</a>
@@ -107,13 +108,14 @@ function selectService(serviceId) {
   }
 }
 
-// Tư vấn video thì không cần địa chỉ -> ẩn các ô địa chỉ
+// Chỉ gói bác sĩ ĐẾN NHÀ mới cần địa chỉ. Tư vấn online, khám tại trung tâm,
+// kê thuốc theo đơn -> ẩn 2 ô Phường và Số nhà (theo Figma "Book – Tư vấn online")
 function updateAddressFields() {
-  const service = findService(bookingDoctor, selectedServiceId);
-  const isOnline = service !== null && service.online === true;
+  const service = findBookableService(bookingDoctor, selectedServiceId);
+  const needsAddress = isHomeService(service);
 
   for (const field of addressFields) {
-    field.hidden = isOnline;
+    field.hidden = needsAddress === false;
   }
 }
 
@@ -163,8 +165,11 @@ function renderSlots() {
 
   if (selectedDate === null) {
     slotOptions.innerHTML = `<p class="slot-empty">Vui lòng chọn ngày trước.</p>`;
+    slotNote.hidden = true;
     return;
   }
+  // Đã chọn ngày -> hiện dòng giải thích giờ bị gạch ngang (theo Figma)
+  slotNote.hidden = false;
 
   getTimeSlots(bookingDoctor).forEach(function (time, index) {
     const button = document.createElement("button");
@@ -251,7 +256,7 @@ function preselectDateTime(dateKey, time) {
 
 /* ---------- 9. KHUNG TÓM TẮT + TÍNH TIỀN ---------- */
 function updateSummary() {
-  const service = findService(bookingDoctor, selectedServiceId);
+  const service = findBookableService(bookingDoctor, selectedServiceId);
 
   let servicePrice = 0;
   let travelFee = 0;
@@ -261,9 +266,9 @@ function updateSummary() {
   if (service !== null) {
     servicePrice = service.price;
     serviceText = service.name;
-    if (service.online === true) {
-      placeText = "Tư vấn qua video";
-    } else {
+    placeText = PLACE_NAMES[service.place] || PLACE_NAMES.home;
+    // Phí di chuyển chỉ tính khi bác sĩ đến nhà
+    if (isHomeService(service)) {
       travelFee = TRAVEL_FEE;
     }
   }
@@ -445,8 +450,8 @@ bookingForm.addEventListener("submit", function (event) {
     return;
   }
 
-  const service = findService(bookingDoctor, selectedServiceId);
-  const isOnline = service.online === true;
+  const service = findBookableService(bookingDoctor, selectedServiceId);
+  const isOnline = isHomeService(service) === false;      // không đến nhà -> không cần địa chỉ
 
   
   const pendingBooking = {
@@ -531,8 +536,12 @@ function initBookingPage(doctor) {
   selectService(getServices(bookingDoctor)[0].id);
   fillSavedData();
 
-  const serviceFromLink = bookingParams.get("dv");
-  if (findService(bookingDoctor, serviceFromLink) !== null) {
+  // Link cũ còn dùng mã "tu-van-video" -> nay là gói "tu-van-online"
+  let serviceFromLink = bookingParams.get("dv");
+  if (serviceFromLink === "tu-van-video") {
+    serviceFromLink = "tu-van-online";
+  }
+  if (findBookableService(bookingDoctor, serviceFromLink) !== null) {
     selectService(serviceFromLink);
   }
 
@@ -575,7 +584,7 @@ if (bookingUser !== null && bookingUser.role === "bac-si") {
       <i class="fa-solid fa-mobile-screen-button"></i>
       <h3>${notLoggedIn ? "Vui lòng đăng nhập để đặt lịch khám" : "Cần xác thực số điện thoại"}</h3>
       <p>${notLoggedIn
-        ? "Bạn cần đăng nhập bằng số điện thoại (nhận mã OTP) trước khi đặt lịch. Sau khi đăng nhập sẽ quay lại đúng trang này."
+        ? "Bạn cần đăng nhập bằng số điện thoại (nhận mã OTP) trước khi đặt lịch."
         : "Tài khoản đăng nhập bằng mật khẩu chưa xác thực số điện thoại. Vui lòng đăng nhập bằng số điện thoại + mã OTP để đặt lịch."}</p>
       <a href="${getLoginLink(notLoggedIn ? "dat-lich" : "otp")}" class="btn btn-primary">
         <i class="fa-solid fa-right-to-bracket"></i> Đăng nhập bằng số điện thoại

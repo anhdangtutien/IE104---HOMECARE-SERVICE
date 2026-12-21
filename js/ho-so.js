@@ -12,6 +12,11 @@
    5. Đăng xuất
    6. Tài khoản đăng nhập bằng OTP: tải lịch hẹn từ database (api/bookings.js),
       hủy / xác nhận lịch thì cập nhật lên database
+   7. Theo bản thiết kế Figma:
+      - hỏi lại bằng popup (js/tien-ich.js) khi hủy lịch, từ chối lịch, đăng xuất
+      - khung thông báo xanh ở đầu cột nội dung sau khi lưu / xác nhận / từ chối / hoàn thành
+      - khung "Cài đặt tài khoản" (ảnh đại diện, mật khẩu, thông báo, bảo mật, xóa tài khoản)
+      - bác sĩ có khu làm việc riêng: đường dẫn "Khu làm việc", mục "Hồ sơ của tôi"
    ========================================================= */
 
 
@@ -20,7 +25,7 @@ const currentUser = getCurrentUser();          // null = chưa đăng nhập
 const isDoctor = currentUser !== null && currentUser.role === "bac-si";
 const viewerRole = isDoctor ? "bac-si" : "khach-hang";
 
-// Bác sĩ mặc định cho tài khoản demo (ThS. Trần Ngọc C)
+// Bác sĩ mặc định cho tài khoản demo (ThS. Trần Ngọc T)
 const DEMO_DOCTOR_ID = 1;
 
 // Lấy thông tin bác sĩ đang đăng nhập dựa trên SĐT hoặc tên
@@ -113,7 +118,7 @@ function getLoggedInDoctor() {
     return existing;
   }
 
-  // 3. Nếu là tài khoản mặc định ThS. Trần Ngọc C (SĐT 0901234567)
+  // 3. Nếu là tài khoản mặc định ThS. Trần Ngọc T (SĐT 0901234567)
   if (phone === "0901234567") {
     return findDoctor(DEMO_DOCTOR_ID);
   }
@@ -219,15 +224,16 @@ function matchFilter(status, filter) {
   return status === filter;
 }
 
-// Đổi trạng thái 1 lịch hẹn theo mã, rồi lưu lại vào đúng danh sách chứa nó
-function changeStatus(code, newStatus) {
+// Đổi trạng thái 1 lịch hẹn theo mã, rồi lưu lại vào đúng danh sách chứa nó.
+// Trả về Promise: true = đã đổi xong, false = máy chủ từ chối (đã báo lỗi cho người dùng)
+async function changeStatus(code, newStatus) {
   // Lịch lưu trên database -> cập nhật lên máy chủ (hàm ở mục 16)
   if (isServerAppointment(code)) {
-    changeServerStatus(code, newStatus);
-    return;
+    return changeServerStatus(code, newStatus);
   }
 
-  const storageKeys = ["homecare_appointments", "homecare_doctor_appointments"];
+  // Lịch của khách hàng lưu theo từng tài khoản (xem du-lieu.js), lịch mẫu của bác sĩ lưu riêng
+  const storageKeys = getAppointmentKeys().concat(["homecare_doctor_appointments"]);
 
   for (const key of storageKeys) {
     const list = readStorage(key, []);
@@ -235,19 +241,73 @@ function changeStatus(code, newStatus) {
       if (item.code === code) {
         item.status = newStatus;
         writeStorage(key, list);
-        return;
+        return true;
       }
     }
   }
+  return true;
 }
 
-// Hiện dòng "Đã lưu" trong 3 giây rồi tự ẩn
-function flashSuccess(elementId) {
-  const element = document.getElementById(elementId);
-  element.classList.add("show");
-  setTimeout(function () {
-    element.classList.remove("show");
-  }, 3000);
+/* Khung thông báo xanh ở đầu cột nội dung (theo Figma "Thông báo thành công"):
+   dòng tiêu đề đậm + dòng giải thích. Khung nằm yên tới khi người dùng làm việc khác
+   (chuyển khung, bấm nút khác) để ai đọc chậm cũng kịp đọc. */
+const accountNotice = document.getElementById("account-notice");
+
+function showNotice(title, text) {
+  document.getElementById("account-notice-title").textContent = title;
+  document.getElementById("account-notice-text").textContent = text;
+  accountNotice.hidden = false;
+  // Khung nằm ở đầu cột: đang cuộn xuống dưới thì kéo lên cho thấy
+  if (accountNotice.getBoundingClientRect().top < 140) {
+    accountNotice.scrollIntoView({ block: "center" });
+  }
+}
+
+function hideNotice() {
+  accountNotice.hidden = true;
+}
+
+// "2026-12-25" -> "25/12/2026" (dùng trong câu hỏi của popup)
+function formatShortDate(dateKey) {
+  const parts = String(dateKey).split("-");
+  return parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0] : String(dateKey);
+}
+
+// [1, 3, 5] -> "Thứ 2, 4, 6";  [6, 0] -> "Thứ 7, Chủ nhật"
+function formatWorkDays(workDays) {
+  const numbers = [];
+  for (const day of [1, 2, 3, 4, 5, 6]) {
+    if (workDays.includes(day)) {
+      numbers.push(day + 1);
+    }
+  }
+  const parts = [];
+  if (numbers.length > 0) {
+    parts.push("Thứ " + numbers.join(", "));
+  }
+  if (workDays.includes(0)) {
+    parts.push("Chủ nhật");
+  }
+  return parts.join(", ");
+}
+
+/* Ảnh đại diện người dùng tự tải lên (khung Cài đặt tài khoản), lưu theo số điện thoại.
+   Trả về chuỗi "data:image/..." hoặc null nếu chưa có ảnh. */
+function getAvatarKey() {
+  return "homecare_avatar_" + ((currentUser && (currentUser.phone || currentUser.username)) || "khach");
+}
+
+function getAvatarImage() {
+  const image = readStorage(getAvatarKey(), null);
+  return typeof image === "string" && image.indexOf("data:image/") === 0 ? image : null;
+}
+
+// Gắn ảnh (hoặc chữ cái đầu nếu chưa có ảnh) vào 1 vòng tròn avatar
+function paintAvatar(element, letter) {
+  const image = getAvatarImage();
+  element.textContent = letter;
+  element.classList.toggle("has-image", image !== null);
+  element.style.backgroundImage = image !== null ? 'url("' + image + '")' : "";
 }
 
 function showFieldError(inputId, message) {
@@ -327,21 +387,21 @@ function getDoctorSamples() {
   if (list === null) {
     const address = ", TP. Thủ Đức";
     list = [
-      { code: "HC205881", doctorId: 1, serviceId: "kham-tai-nha", date: toDateKey(addDays(1)), time: "08:00",
-        patientName: "Trần Thị Mai", phone: "0912345678", address: "45 Lê Văn Việt, P. Hiệp Phú" + address,
+      { code: "HC905117", doctorId: 1, serviceId: "kham-tai-nha", date: toDateKey(addDays(1)), time: "14:00",
+        patientName: "Trần Thị Mai", phone: "0912345678", address: "21 Lê Văn Việt, P. Tăng Nhơn Phú A" + address,
         note: "Huyết áp cao, hay chóng mặt buổi sáng", total: 330000, payment: "Tiền mặt khi khám xong", status: "cho-xac-nhan" },
-      { code: "HC205790", doctorId: 1, serviceId: "tai-kham", date: toDateKey(addDays(2)), time: "10:00",
-        patientName: "Lê Văn Hùng", phone: "0987654321", address: "8 Đường số 11, P. Linh Xuân" + address,
-        note: "Tái khám tiểu đường, mang theo sổ đo đường huyết", total: 240000, payment: "Ví MoMo", status: "sap-toi" },
-      { code: "HC204966", doctorId: 1, serviceId: "kham-xet-nghiem", date: toDateKey(addDays(4)), time: "14:00",
-        patientName: "Phạm Thị Hoa", phone: "0933222111", address: "102 Võ Văn Ngân, P. Linh Chiểu" + address,
-        note: "", total: 580000, payment: "Chuyển khoản ngân hàng", status: "cho-xac-nhan" },
-      { code: "HC201234", doctorId: 1, serviceId: "kham-tai-nha", date: toDateKey(addDays(-3)), time: "09:00",
-        patientName: "Nguyễn Văn Bình", phone: "0909111222", address: "27 Hoàng Diệu 2, P. Linh Trung" + address,
+      { code: "HC905203", doctorId: 1, serviceId: "kham-trung-tam", date: toDateKey(addDays(2)), time: "14:00",
+        patientName: "Lê Văn Hùng", phone: "0938112233", address: PLACE_DETAILS.center,
+        note: "Tái khám tiểu đường, mang theo sổ đo đường huyết", total: 200000, payment: "Chuyển khoản ngân hàng", status: "sap-toi" },
+      { code: "HC905348", doctorId: 1, serviceId: "kham-tai-nha", date: toDateKey(addDays(4)), time: "14:00",
+        patientName: "Phạm Thị Hoa", phone: "0987654321", address: "102 Võ Văn Ngân, P. Linh Chiểu" + address,
+        note: "", total: 330000, payment: "Chuyển khoản ngân hàng", status: "cho-xac-nhan" },
+      { code: "HC904872", doctorId: 1, serviceId: "kham-tai-nha", date: toDateKey(addDays(-3)), time: "09:00",
+        patientName: "Nguyễn Văn Bình", phone: "0909876543", address: "27 Hoàng Diệu 2, P. Linh Trung" + address,
         note: "Đau ngực nhẹ khi gắng sức", total: 330000, payment: "Tiền mặt khi khám xong", status: "hoan-thanh" },
-      { code: "HC199870", doctorId: 1, serviceId: "tai-kham", date: toDateKey(addDays(-6)), time: "15:00",
-        patientName: "Võ Thị Lan", phone: "0911333444", address: "5 Đặng Văn Bi, P. Bình Thọ" + address,
-        note: "", total: 240000, payment: "Ví MoMo", status: "hoan-thanh" }
+      { code: "HC904615", doctorId: 1, serviceId: "tu-van-online", date: toDateKey(addDays(-6)), time: "15:00",
+        patientName: "Võ Thị Lan", phone: "0976543210", address: PLACE_DETAILS.online,
+        note: "", total: 150000, payment: "Ví MoMo", status: "hoan-thanh" }
     ];
     writeStorage("homecare_doctor_appointments", list);
   }
@@ -355,20 +415,22 @@ function cleanDocName(text) {
 
 // Toàn bộ lịch của bác sĩ = lịch khách hàng vừa đặt với bác sĩ này
 // + lịch bệnh nhân đặt thật (tải từ database ở mục 16).
-// Chỉ bác sĩ mẫu số 1 (ThS. Trần Ngọc C) mới có dữ liệu mẫu tạo sẵn
+// Chỉ bác sĩ mẫu số 1 (ThS. Trần Ngọc T) mới có dữ liệu mẫu tạo sẵn
 function getDoctorAppointments() {
   const loggedDoctor = getLoggedInDoctor();
   const currentDocId = loggedDoctor ? loggedDoctor.id : DEMO_DOCTOR_ID;
   const verified = isVerifiedUser(currentUser);
   const serverCodes = serverDoctorAppointments.map(function (item) { return item.code; });
-  const fromCustomers = getAppointments().filter(function (item) {
-    if (verified && item.source === "server") {
+  // Lịch do các khách hàng trên trình duyệt này đặt (kể cả lịch mẫu của tài khoản dùng thử).
+  // Lịch có trên database (source: "server") thì lấy bản từ máy chủ ở dưới, không lấy bản chép ở đây
+  const fromCustomers = getAllLocalAppointments().filter(function (item) {
+    if (item.source === "server") {
       return false;
     }
     return Number(item.doctorId) === Number(currentDocId) && serverCodes.includes(item.code) === false;
   });
 
-  // Chỉ bác sĩ mẫu số 1 (ThS. Trần Ngọc C) mới có dữ liệu mẫu ban đầu
+  // Chỉ bác sĩ mẫu số 1 (ThS. Trần Ngọc T) mới có dữ liệu mẫu ban đầu
   const samples = Number(currentDocId) === 1 ? getDoctorSamples() : [];
 
   // Lọc lịch server đúng với bác sĩ này
@@ -407,17 +469,11 @@ function renderSidebar() {
   let contact = "";
 
   if (isDoctor) {
-    const doc = getLoggedInDoctor();
-    if (doc) {
-      name = doc.name;
-      letter = doc.letter || getInitial(doc.name);
-      contact = doc.specialty || "Nội tổng quát & Đa khoa";
-    } else {
-      const doctor = findDoctor(DEMO_DOCTOR_ID);
-      name = doctor.name;
-      letter = doctor.letter;
-      contact = doctor.specialty;
-    }
+    // Theo Figma: dưới tên bác sĩ là số điện thoại tài khoản (giống phía khách hàng)
+    const doc = getLoggedInDoctor() || findDoctor(DEMO_DOCTOR_ID);
+    name = doc.name;
+    letter = doc.letter || getInitial(doc.name);
+    contact = currentUser.phone || currentUser.username || doc.specialty || "";
   } else {
     const profile = getProfile();
     name = profile.name;
@@ -425,7 +481,9 @@ function renderSidebar() {
     contact = profile.phone || profile.email || currentUser.username;
   }
 
-  document.getElementById("user-avatar").textContent = letter;
+  // Ảnh đại diện: cột trái + ô xem trước trong khung Cài đặt tài khoản
+  paintAvatar(document.getElementById("user-avatar"), letter);
+  paintAvatar(document.getElementById("settings-avatar"), letter);
   document.getElementById("user-name").textContent = name;
   document.getElementById("user-role").textContent = isDoctor ? "BÁC SĨ" : "KHÁCH HÀNG";
   document.getElementById("user-contact").textContent = contact;
@@ -448,17 +506,42 @@ function renderMenu() {
     const currentDocId = getCurrentDoctorId();
     html += `
       <a href="chi-tiet-bac-si.html?id=${currentDocId}" class="menu-button">
-        <i class="fa-regular fa-eye"></i> Trang hồ sơ công khai
+        <i class="fa-regular fa-eye"></i> Hồ sơ của tôi
       </a>`;
   }
 
   accountMenu.innerHTML = html;
 }
 
+// Khung "Cài đặt tài khoản" dùng chung cho cả 2 vai trò, mở bằng nút bánh răng ở thanh trên cùng
+const SETTINGS_PANEL = "cai-dat";
+let currentPanelId = null;
+
+// Các khung mà vai trò đang đăng nhập được mở
+function isValidPanel(panelId) {
+  if (panelId === SETTINGS_PANEL) {
+    return true;
+  }
+  return ACCOUNT_MENUS[viewerRole].some(function (item) { return item.panel === panelId; });
+}
+
 // Mở 1 khung nội dung, ẩn các khung còn lại
 function openPanel(panelId) {
+  // Chuyển sang khung khác thì cất thông báo cũ (thông báo thuộc về khung trước đó)
+  if (currentPanelId !== null && currentPanelId !== panelId) {
+    hideNotice();
+  }
+  currentPanelId = panelId;
+
   for (const panel of accountPanels) {
     panel.classList.toggle("active", panel.id === panelId);
+  }
+
+  const isSettings = panelId === SETTINGS_PANEL;
+  // Theo Figma: trang cài đặt không có hàng ô thống kê
+  document.getElementById("stat-row").hidden = isSettings;
+  if (isSettings) {
+    document.getElementById("crumb-panel").textContent = "Cài đặt tài khoản";
   }
 
   for (const button of accountMenu.querySelectorAll("[data-panel]")) {
@@ -467,6 +550,16 @@ function openPanel(panelId) {
     if (isActive) {
       document.getElementById("crumb-panel").textContent = button.textContent.trim();
     }
+  }
+
+  // Tô sáng mục tương ứng trên header (menu của bác sĩ do layout.js tạo, có data-panel)
+  // và nút bánh răng khi đang ở trang cài đặt
+  for (const link of document.querySelectorAll(".main-header .nav-link[data-panel]")) {
+    link.classList.toggle("active", link.dataset.panel === panelId);
+  }
+  const settingsLink = document.getElementById("settings-link");
+  if (settingsLink !== null) {
+    settingsLink.classList.toggle("active", isSettings);
   }
 
   // Ghi #ten-khung lên thanh địa chỉ (không tải lại trang) để tải lại vẫn mở đúng khung
@@ -533,6 +626,15 @@ function renderStats() {
 
 
 /* ---------- 7. THẺ LỊCH HẸN ---------- */
+// Người được khám là "Bố / mẹ" của người đặt -> người đặt là "con" của người bệnh...
+// (dùng cho dòng "Đặt hộ bởi tài khoản ... (con)" ở phía bác sĩ)
+const BOOKER_RELATIONS = {
+  "Bố / mẹ": "con",
+  "Con": "bố / mẹ",
+  "Vợ / chồng": "vợ / chồng",
+  "Người thân khác": "người thân"
+};
+
 function createAppointmentCard(item) {
   const doctor = findDoctor(item.doctorId);
   const service = doctor !== null ? findService(doctor, item.serviceId) : null;
@@ -556,10 +658,18 @@ function createAppointmentCard(item) {
     }
     actions += `<a href="chi-tiet-bac-si.html?id=${item.doctorId}" class="btn btn-outline btn-small">Xem bác sĩ</a>`;
   } else {
-    // Bác sĩ xem: tiêu đề là tên bệnh nhân
-    title = escapeHTML(item.patientName);
-    letter = escapeHTML(getInitial(item.patientName));
-    extraLines = `<li><i class="fa-solid fa-phone"></i> ${escapeHTML(item.phone)}</li>`;
+    // Bác sĩ xem: tiêu đề là tên bệnh nhân (bỏ phần "(mẹ)", "(con)" ghi kèm phía khách hàng)
+    const patientOnly = item.patientOnly || String(item.patientName).replace(/\s*\([^)]*\)\s*$/, "");
+    title = escapeHTML(patientOnly);
+    letter = escapeHTML(getInitial(patientOnly));
+    // Số điện thoại tách nhóm cho dễ đọc: "0376 906 209" (theo Figma)
+    extraLines = `<li><i class="fa-solid fa-phone"></i> ${escapeHTML(formatPhone(item.phone))}</li>`;
+    // Đặt lịch cho người thân: ghi rõ tài khoản nào đặt hộ và quan hệ với người bệnh
+    const bookerRelation = BOOKER_RELATIONS[item.relation];
+    if (bookerRelation !== undefined) {
+      const booker = item.accountName || ("số " + formatPhone(item.accountPhone || item.phone));
+      extraLines += `<li><i class="fa-regular fa-note-sticky"></i> Đặt hộ bởi tài khoản ${escapeHTML(booker)} (${bookerRelation})</li>`;
+    }
     if (item.note) {
       extraLines += `<li><i class="fa-regular fa-note-sticky"></i> ${escapeHTML(item.note)}</li>`;
     }
@@ -568,7 +678,8 @@ function createAppointmentCard(item) {
       actions += `<button type="button" class="btn btn-danger btn-small" data-action="tu-choi" data-code="${item.code}">Từ chối</button>`;
       actions += `<button type="button" class="btn btn-primary btn-small" data-action="xac-nhan" data-code="${item.code}">Xác nhận</button>`;
     } else if (item.status === "sap-toi") {
-      actions += `<a href="tel:${escapeHTML(item.phone)}" class="btn btn-outline btn-small">Gọi bệnh nhân</a>`;
+      // Link gọi điện chỉ gồm chữ số
+      actions += `<a href="tel:${escapeHTML(String(item.phone).replace(/\D/g, ""))}" class="btn btn-outline btn-small">Gọi bệnh nhân</a>`;
       actions += `<button type="button" class="btn btn-primary btn-small" data-action="hoan-thanh" data-code="${item.code}">Đã khám xong</button>`;
     }
   }
@@ -625,7 +736,16 @@ function renderList(container, filtersId, list, filter) {
     }
   }
 
-  if (html === "") {
+  if (html === "" && sorted.length === 0 && viewerRole === "khach-hang") {
+    // Tài khoản chưa đặt lịch nào (theo Figma "Profile – Chưa có lịch hẹn"): mời đặt lịch đầu tiên
+    html = `
+      <div class="empty-box empty-first">
+        <i class="fa-regular fa-calendar-check"></i>
+        <h3>Bạn chưa có lịch hẹn nào</h3>
+        <p>Đặt bác sĩ hoặc điều dưỡng đến tận nhà chỉ trong vài bước.</p>
+        <a href="dat-kham.html" class="btn btn-primary">Đặt lịch khám</a>
+      </div>`;
+  } else if (html === "") {
     html = `
       <div class="empty-box">
         <i class="fa-regular fa-calendar"></i>
@@ -651,16 +771,25 @@ customerList.addEventListener("click", function (event) {
     return;
   }
 
-  const isConfirmed = confirm(
-    "Bạn chắc chắn muốn hủy lịch hẹn " + button.dataset.code + "?\n" +
-    "Hủy trước 24 giờ: hoàn 100% phí. Hủy trong vòng 24 giờ: hoàn 50%."
-  );
-
-  if (isConfirmed) {
-    changeStatus(button.dataset.code, "da-huy");
-    renderCustomerList();
-    renderStats();
-  }
+  // Popup "Hủy lịch hẹn" (theo Figma), mức hoàn tiền khớp bảng chính sách ở trang Hướng dẫn
+  const code = button.dataset.code;
+  showPopup({
+    type: "danger",
+    title: "Hủy lịch hẹn",
+    message: "Bạn chắc chắn muốn hủy lịch hẹn " + code + "? Hủy trước 24 giờ: hoàn 100%. " +
+      "Từ 6 đến dưới 24 giờ: hoàn 50%. Dưới 6 giờ: không hoàn.",
+    cancelText: "Giữ lịch",
+    confirmText: "Xác nhận hủy",
+    danger: true
+  }).then(function (isConfirmed) {
+    if (isConfirmed) {
+      hideNotice();
+      changeStatus(code, "da-huy").then(function () {
+        renderCustomerList();
+        renderStats();
+      });
+    }
+  });
 });
 
 
@@ -671,7 +800,7 @@ function renderDoctorList() {
   renderList(doctorList, "doctor-filters", getDoctorAppointments(), doctorFilter);
 }
 
-doctorList.addEventListener("click", function (event) {
+doctorList.addEventListener("click", async function (event) {
   const button = event.target.closest("[data-action]");
   if (button === null) {
     return;
@@ -679,20 +808,60 @@ doctorList.addEventListener("click", function (event) {
 
   const code = button.dataset.code;
   const action = button.dataset.action;
-
-  if (action === "xac-nhan") {
-    changeStatus(code, "sap-toi");
-  } else if (action === "hoan-thanh") {
-    changeStatus(code, "hoan-thanh");
-  } else if (action === "tu-choi") {
-    if (confirm("Từ chối lịch hẹn " + code + "? Bệnh nhân sẽ được hoàn tiền 100%.") === false) {
-      return;
-    }
-    changeStatus(code, "da-huy");
+  const appointment = getDoctorAppointments().find(function (item) { return item.code === code; });
+  if (appointment === undefined) {
+    return;
   }
 
-  renderDoctorList();
-  renderStats();
+  // Đổi trạng thái (chờ máy chủ trả lời nếu là lịch trên database) rồi vẽ lại danh sách + ô thống kê.
+  // Trả về false nếu không đổi được -> không hiện thông báo "thành công"
+  async function applyStatus(newStatus) {
+    hideNotice();
+    button.disabled = true;                 // chống bấm 2 lần khi mạng chậm
+    const isDone = await changeStatus(code, newStatus);
+    renderDoctorList();
+    renderStats();
+    return isDone;
+  }
+
+  if (action === "xac-nhan") {
+    // Theo Figma: popup "Xác nhận thành công" -> OK -> khung thông báo ở đầu danh sách
+    if (await applyStatus("sap-toi")) {
+      await showPopup({
+        type: "success",
+        title: "Xác nhận thành công",
+        message: "Bệnh nhân sẽ được thông báo qua SMS.",
+        confirmText: "OK"
+      });
+      showNotice("Đã xác nhận lịch hẹn " + code,
+        "Lịch đã chuyển sang tab \"Sắp tới\". Bệnh nhân nhận SMS xác nhận.");
+    }
+  } else if (action === "hoan-thanh") {
+    if (await applyStatus("hoan-thanh")) {
+      showNotice("Đã cập nhật: " + code + " hoàn thành",
+        "Đã cộng " + formatMoney(appointment.total) + " vào thu nhập. Bệnh nhân có thể đánh giá bác sĩ.");
+    }
+  } else if (action === "tu-choi") {
+    // Hỏi lại trước khi từ chối (không hoàn tác được), nêu rõ lịch nào và giờ nào
+    const isConfirmed = await showPopup({
+      type: "danger",
+      title: "Từ chối lịch hẹn",
+      message: "Từ chối lịch hẹn " + code + " (" + appointment.time + " · " + formatShortDate(appointment.date) +
+        ")? Bệnh nhân sẽ được hoàn tiền 100%.",
+      cancelText: "Quay lại",
+      confirmText: "Từ chối",
+      danger: true
+    });
+    if (isConfirmed && await applyStatus("da-huy")) {
+      await showPopup({
+        type: "success",
+        title: "Từ chối thành công",
+        message: "Bệnh nhân sẽ được thông báo qua SMS.",
+        confirmText: "OK"
+      });
+      showNotice("Đã từ chối lịch hẹn " + code, "Bệnh nhân sẽ được hoàn tiền 100% trong 24 giờ.");
+    }
+  }
 });
 
 
@@ -774,7 +943,7 @@ profileForm.addEventListener("submit", function (event) {
   writeStorage("homecare_profile", profile);
   updateDisplayName(profile.name);
   renderSidebar();
-  flashSuccess("profile-success");
+  showNotice("Đã lưu thông tin cá nhân", "Thông tin sẽ được điền sẵn ở lần đặt lịch tiếp theo.");
 });
 
 
@@ -878,7 +1047,7 @@ practiceForm.addEventListener("submit", function (event) {
   });
 
   renderSidebar();
-  flashSuccess("practice-success");
+  showNotice("Đã cập nhật hồ sơ hành nghề", "Bệnh nhân sẽ thấy thông tin mới trên trang hồ sơ của bạn.");
 });
 
 
@@ -929,22 +1098,33 @@ scheduleForm.addEventListener("submit", function (event) {
   }
 
   saveDoctorEdits({ workDays: workDays, startTime: startTime, endTime: endTime });
-  flashSuccess("schedule-success");
+  showNotice("Đã lưu lịch làm việc",
+    "Bệnh nhân chỉ đặt được lịch vào " + formatWorkDays(workDays) + " (" + startTime + " – " + endTime + ").");
 });
 
 
 /* ---------- 14. ĐĂNG XUẤT ---------- */
+// Theo Figma: popup "Đăng xuất" (Ở lại / Đăng xuất), đăng xuất xong về trang chủ
 document.getElementById("logout-button").addEventListener("click", async function () {
-  if (confirm("Bạn muốn đăng xuất khỏi HomeCare?")) {
-    removeStorage("homecare_user");
-    // Xóa cookie đăng nhập trên máy chủ (lỗi mạng cũng vẫn đăng xuất ở trình duyệt)
-    try {
-      await callApi("/api/auth?action=logout", { method: "POST" });
-    } catch (error) {
-      // bỏ qua
-    }
-    window.location.href = "dang-nhap.html";
+  const isConfirmed = await showPopup({
+    type: "warning",
+    title: "Đăng xuất",
+    message: "Bạn muốn đăng xuất khỏi HomeCare?",
+    cancelText: "Ở lại",
+    confirmText: "Đăng xuất"
+  });
+  if (isConfirmed === false) {
+    return;
   }
+
+  removeStorage("homecare_user");
+  // Xóa cookie đăng nhập trên máy chủ (lỗi mạng cũng vẫn đăng xuất ở trình duyệt)
+  try {
+    await callApi("/api/auth?action=logout", { method: "POST" });
+  } catch (error) {
+    // bỏ qua
+  }
+  window.location.href = "index.html";
 });
 
 
@@ -968,13 +1148,31 @@ async function loadServerAppointments() {
   // Đồng bộ doctorId & hồ sơ bác sĩ từ Supabase trước khi lấy danh sách lịch hẹn
   if (isDoctor) {
     try {
+      // Bác sĩ đăng nhập xong vào thẳng trang này (không ghé trang chủ như trước), nên phải tự tải
+      // danh sách bác sĩ từ máy chủ để mã bác sĩ ở trình duyệt khớp với mã trên database
+      await loadServerDoctors();
+
       const authData = await callApi("/api/auth");
       if (authData.user) {
         if (authData.user.doctorId && currentUser.doctorId !== authData.user.doctorId) {
           currentUser.doctorId = authData.user.doctorId;
           writeStorage("homecare_user", currentUser);
+        }
+        // Bản ghi bác sĩ tạo tạm ở trình duyệt (mã 100, 101...) của chính tài khoản này
+        // -> đổi sang mã thật trên máy chủ, nếu không sẽ tải nhầm lịch hẹn của mã tạm (luôn rỗng)
+        if (authData.user.doctorId) {
+          const myPhone = currentUser.phone || currentUser.username;
+          const localCopy = doctorData.find(function (d) { return d.phone && d.phone === myPhone; });
+          const serverCopy = findDoctor(authData.user.doctorId);
+          if (localCopy !== undefined && serverCopy === null) {
+            localCopy.id = Number(authData.user.doctorId);
+          }
           renderSidebar();
           renderMenu();
+          fillPracticeForm();
+          if (currentPanelId !== null) {
+            openPanel(currentPanelId);     // renderMenu vẽ lại nút -> tô sáng lại mục đang mở
+          }
         }
         const serverProfile = authData.user.profile;
         if (serverProfile && Object.keys(serverProfile).length > 0) {
@@ -1020,14 +1218,417 @@ async function loadServerAppointments() {
   renderStats();
 }
 
+// Trả về true nếu máy chủ đã cập nhật, false nếu bị từ chối (đã hiện popup báo lỗi)
 async function changeServerStatus(code, newStatus) {
+  let isDone = true;
   try {
     await callApi("/api/bookings", { method: "PATCH", body: { code: code, status: newStatus } });
   } catch (error) {
-    alert(error.message);
+    // VD: lịch đã bị người khác đổi trạng thái, hết phiên đăng nhập, mất mạng
+    isDone = false;
+    await showPopup({ type: "warning", title: "Chưa cập nhật được lịch hẹn", message: error.message, confirmText: "Đóng" });
   }
   // Tải lại từ database để hiện đúng trạng thái mới nhất
   await loadServerAppointments();
+  return isDone;
+}
+
+
+/* ---------- 17. CÀI ĐẶT TÀI KHOẢN (theo Figma "Cài đặt tài khoản") ----------
+   Lưu trong localStorage theo số điện thoại. Riêng đổi mật khẩu gọi lên máy chủ
+   (api/auth.js?action=change-password). Thông báo, xác thực 2 bước, đăng xuất thiết bị khác
+   và xóa tài khoản là MÔ PHỎNG: chỉ ghi nhận lựa chọn, chưa có hệ thống phía sau. */
+const NOTIFY_OPTIONS = {
+  "khach-hang": [
+    { key: "sms-nhac-lich", text: "SMS nhắc lịch hẹn", on: true },
+    { key: "email-xac-nhan", text: "Email xác nhận đặt lịch", on: true },
+    { key: "khuyen-mai", text: "Tin khuyến mãi", on: false }
+  ],
+  "bac-si": [
+    { key: "sms-lich-moi", text: "SMS khi có lịch hẹn mới", on: true },
+    { key: "nhac-truoc-1h", text: "Nhắc trước giờ khám 1 tiếng", on: true },
+    { key: "email-thu-nhap", text: "Email báo cáo thu nhập hằng tuần", on: false }
+  ]
+};
+
+function getSettingsKey() {
+  return "homecare_settings_" + ((currentUser && (currentUser.phone || currentUser.username)) || "khach");
+}
+
+function getSettings() {
+  const saved = readStorage(getSettingsKey(), null) || {};
+  return {
+    notify: saved.notify || {},
+    twoStep: saved.twoStep !== false,             // mặc định bật
+    deleteRequestedAt: saved.deleteRequestedAt || null
+  };
+}
+
+function saveSettings(settings) {
+  writeStorage(getSettingsKey(), settings);
+}
+
+// Dòng báo "Đã lưu..." ngay dưới ô vừa bấm
+function setSettingsStatus(elementId, text) {
+  document.getElementById(elementId).textContent = text;
+}
+
+// Đoán tên trình duyệt + hệ điều hành từ navigator.userAgent, VD "Chrome trên Windows"
+function describeDevice() {
+  const agent = navigator.userAgent;
+  let browser = "Trình duyệt";
+  if (/Edg\//.test(agent)) {
+    browser = "Edge";
+  } else if (/OPR\//.test(agent)) {
+    browser = "Opera";
+  } else if (/Chrome\//.test(agent)) {
+    browser = "Chrome";
+  } else if (/Firefox\//.test(agent)) {
+    browser = "Firefox";
+  } else if (/Safari\//.test(agent)) {
+    browser = "Safari";
+  }
+  let system = "thiết bị này";
+  if (/iPhone|iPad/.test(agent)) {
+    system = "iPhone";
+  } else if (/Android/.test(agent)) {
+    system = "Android";
+  } else if (/Windows/.test(agent)) {
+    system = "Windows";
+  } else if (/Mac OS X/.test(agent)) {
+    system = "macOS";
+  } else if (/Linux/.test(agent)) {
+    system = "Linux";
+  }
+  return browser + " trên " + system;
+}
+
+// 1721990000000 -> "17/12/2026, 19:40"
+function formatDateTime(timestamp) {
+  const date = new Date(timestamp);
+  const two = function (number) { return String(number).padStart(2, "0"); };
+  return two(date.getDate()) + "/" + two(date.getMonth() + 1) + "/" + date.getFullYear() +
+    ", " + two(date.getHours()) + ":" + two(date.getMinutes());
+}
+
+/* --- 17.1 Ảnh đại diện ---
+   Ảnh được thu nhỏ về 256x256 (cắt vuông ở giữa) trước khi lưu để không làm đầy localStorage. */
+function resizeAvatar(file) {
+  return new Promise(function (resolve, reject) {
+    const reader = new FileReader();
+    reader.onerror = function () { reject(new Error("Không đọc được file ảnh")); };
+    reader.onload = function () {
+      const image = new Image();
+      image.onerror = function () { reject(new Error("File không phải ảnh hợp lệ")); };
+      image.onload = function () {
+        const size = 256;
+        const side = Math.min(image.width, image.height);
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        canvas.getContext("2d").drawImage(image,
+          (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      image.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function setupAvatarSettings() {
+  const avatarInput = document.getElementById("avatar-input");
+  const avatarError = document.getElementById("avatar-error");
+  const removeButton = document.getElementById("avatar-remove-button");
+
+  function refreshAvatar() {
+    renderSidebar();                                   // vẽ lại cả 2 vòng tròn avatar
+    removeButton.disabled = getAvatarImage() === null; // chưa có ảnh thì không có gì để xóa
+  }
+  refreshAvatar();
+
+  document.getElementById("avatar-upload-button").addEventListener("click", function () {
+    avatarInput.click();
+  });
+
+  avatarInput.addEventListener("change", async function () {
+    const file = avatarInput.files[0];
+    avatarInput.value = "";                // để chọn lại đúng file cũ vẫn kích hoạt sự kiện change
+    avatarError.textContent = "";
+    if (file === undefined) {
+      return;
+    }
+    if (file.type !== "image/jpeg" && file.type !== "image/png") {
+      avatarError.textContent = "Chỉ nhận ảnh JPG hoặc PNG";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      avatarError.textContent = "Ảnh vượt quá 2 MB, vui lòng chọn ảnh nhỏ hơn";
+      return;
+    }
+    try {
+      writeStorage(getAvatarKey(), await resizeAvatar(file));
+      // Trình duyệt chặn / đầy localStorage thì ảnh không lưu được -> báo rõ
+      if (getAvatarImage() === null) {
+        throw new Error("Trình duyệt không cho lưu ảnh (bộ nhớ đầy hoặc đang ở chế độ ẩn danh)");
+      }
+      refreshAvatar();
+      showNotice("Đã cập nhật ảnh đại diện", "Ảnh mới hiển thị ở hồ sơ của bạn.");
+    } catch (error) {
+      avatarError.textContent = error.message;
+    }
+  });
+
+  removeButton.addEventListener("click", function () {
+    removeStorage(getAvatarKey());
+    avatarError.textContent = "";
+    refreshAvatar();
+    showNotice("Đã xóa ảnh đại diện", "Hồ sơ của bạn hiển thị lại chữ cái đầu của tên.");
+  });
+}
+
+/* --- 17.2 Đổi mật khẩu --- */
+// Tài khoản đăng ký trên trình duyệt này (js/dang-ky.js lưu) trùng với người đang đăng nhập
+function findLocalAccountIndex(accounts) {
+  const phone = currentUser.phone || currentUser.username;
+  return accounts.findIndex(function (account) {
+    return account.phone === phone && account.role === viewerRole;
+  });
+}
+
+function setupPasswordForm() {
+  const passwordForm = document.getElementById("password-form");
+  const currentInput = document.getElementById("password-current");
+  const newInput = document.getElementById("password-new");
+  const confirmInput = document.getElementById("password-confirm");
+  const submitButton = document.getElementById("password-submit");
+
+  // Gõ lại vào ô nào thì xóa lỗi của ô đó
+  for (const input of [currentInput, newInput, confirmInput]) {
+    input.addEventListener("input", function () {
+      input.classList.remove("invalid");
+      document.getElementById(input.id + "-error").textContent = "";
+    });
+  }
+
+  passwordForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    clearFieldErrors(passwordForm);
+
+    const currentPassword = currentInput.value;
+    const newPassword = newInput.value;
+    let isValid = true;
+
+    if (currentPassword === "") {
+      showFieldError("password-current", "Vui lòng nhập mật khẩu hiện tại");
+      isValid = false;
+    }
+    if (newPassword.length < 6) {
+      showFieldError("password-new", "Mật khẩu mới tối thiểu 6 ký tự");
+      isValid = false;
+    } else if (newPassword === currentPassword) {
+      showFieldError("password-new", "Mật khẩu mới phải khác mật khẩu hiện tại");
+      isValid = false;
+    }
+    if (confirmInput.value !== newPassword) {
+      showFieldError("password-confirm", "Mật khẩu xác nhận không khớp");
+      isValid = false;
+    }
+    if (isValid === false) {
+      // Đưa con trỏ tới ô lỗi đầu tiên
+      passwordForm.querySelector(".invalid").focus();
+      return;
+    }
+
+    const accounts = readStorage("homecare_accounts", []);
+    const localIndex = Array.isArray(accounts) ? findLocalAccountIndex(accounts) : -1;
+
+    submitButton.disabled = true;
+    let isChanged = false;
+    try {
+      await callApi("/api/auth?action=change-password", {
+        method: "POST",
+        body: { currentPassword: currentPassword, newPassword: newPassword }
+      });
+      isChanged = true;
+    } catch (error) {
+      // 400: máy chủ đã kiểm tra và từ chối (sai mật khẩu hiện tại...) -> hiện đúng lỗi đó
+      if (error.status === 400) {
+        const isCurrentWrong = error.message.indexOf("hiện tại") !== -1 && error.message.indexOf("khác") === -1;
+        showFieldError(isCurrentWrong ? "password-current" : "password-new", error.message);
+      } else if (localIndex !== -1) {
+        // Không có phiên trên máy chủ (tài khoản chỉ lưu ở trình duyệt này): đối chiếu tại chỗ
+        if (accounts[localIndex].password !== currentPassword) {
+          showFieldError("password-current", "Mật khẩu hiện tại không chính xác");
+        } else {
+          isChanged = true;
+        }
+      } else if (error.status === 401) {
+        showFieldError("password-current",
+          "Phiên đăng nhập đã hết hạn hoặc đây là tài khoản dùng thử. Vui lòng đăng nhập lại bằng mã OTP để đổi mật khẩu.");
+      } else {
+        showFieldError("password-current", error.message);
+      }
+    }
+    submitButton.disabled = false;
+
+    if (isChanged === false) {
+      const invalid = passwordForm.querySelector(".invalid");
+      if (invalid !== null) {
+        invalid.focus();
+      }
+      return;
+    }
+
+    // Bản tài khoản lưu ở trình duyệt (nếu có) cũng đổi theo để lần sau đăng nhập khớp
+    if (localIndex !== -1) {
+      accounts[localIndex].password = newPassword;
+      writeStorage("homecare_accounts", accounts);
+    }
+    passwordForm.reset();
+    showNotice("Đã cập nhật mật khẩu", "Lần đăng nhập sau hãy dùng mật khẩu mới.");
+  });
+}
+
+/* --- 17.3 Thông báo + bảo mật đăng nhập --- */
+function setupNotifySettings() {
+  const container = document.getElementById("notify-options");
+  const settings = getSettings();
+  let html = "";
+
+  for (const option of NOTIFY_OPTIONS[viewerRole]) {
+    // Chưa từng chọn -> dùng giá trị mặc định của ô đó
+    const isOn = settings.notify[option.key] === undefined ? option.on : settings.notify[option.key] === true;
+    html += `
+      <label class="toggle-option">
+        <input type="checkbox" data-key="${option.key}" ${isOn ? "checked" : ""}> ${option.text}
+      </label>`;
+  }
+  container.innerHTML = html;
+
+  container.addEventListener("change", function (event) {
+    const checkbox = event.target.closest("input[data-key]");
+    if (checkbox === null) {
+      return;
+    }
+    const current = getSettings();
+    current.notify[checkbox.dataset.key] = checkbox.checked;
+    saveSettings(current);
+    setSettingsStatus("notify-status",
+      (checkbox.checked ? "Đã bật: " : "Đã tắt: ") + checkbox.parentElement.textContent.trim() + ".");
+  });
+}
+
+function setupSecuritySettings() {
+  const twoStepCheckbox = document.getElementById("two-step-checkbox");
+  twoStepCheckbox.checked = getSettings().twoStep;
+
+  twoStepCheckbox.addEventListener("change", function () {
+    const current = getSettings();
+    current.twoStep = twoStepCheckbox.checked;
+    saveSettings(current);
+    setSettingsStatus("security-status",
+      twoStepCheckbox.checked ? "Đã bật xác thực 2 bước bằng mã OTP." : "Đã tắt xác thực 2 bước.");
+  });
+
+  document.getElementById("logout-others-button").addEventListener("click", async function () {
+    const isConfirmed = await showPopup({
+      type: "warning",
+      title: "Đăng xuất thiết bị khác",
+      message: "Các thiết bị khác đang đăng nhập tài khoản này sẽ phải đăng nhập lại. Thiết bị này vẫn giữ đăng nhập.",
+      cancelText: "Quay lại",
+      confirmText: "Đăng xuất"
+    });
+    if (isConfirmed) {
+      setSettingsStatus("security-status", "Đã đăng xuất khỏi các thiết bị khác.");
+    }
+  });
+
+  // Thời điểm đăng nhập do js/dang-nhap.js ghi lại; tài khoản đăng nhập từ trước đó thì chưa có
+  const loginTime = currentUser.lastLoginAt ? formatDateTime(currentUser.lastLoginAt) : "phiên hiện tại";
+  document.getElementById("last-login").textContent =
+    "Lần đăng nhập gần nhất: " + loginTime + " – " + describeDevice() + ".";
+}
+
+/* --- 17.4 Xóa tài khoản --- */
+function setupDeleteAccount() {
+  const deleteButton = document.getElementById("delete-account-button");
+  const deleteNote = document.getElementById("delete-note");
+  const defaultNote = isDoctor
+    ? "Hồ sơ sẽ bị ẩn khỏi danh sách bác sĩ. Bạn cần hoàn thành các lịch hẹn đã xác nhận trước khi gửi yêu cầu."
+    : "Tài khoản và lịch sử khám sẽ bị xóa vĩnh viễn sau 30 ngày kể từ khi gửi yêu cầu. Các lịch hẹn sắp tới sẽ bị hủy.";
+
+  // Ngày sẽ xóa = ngày gửi yêu cầu + 30 ngày
+  function getDeleteDate(requestedAt) {
+    return formatDateTime(requestedAt + 30 * 24 * 60 * 60 * 1000).split(",")[0];
+  }
+
+  function render() {
+    const requestedAt = getSettings().deleteRequestedAt;
+    if (requestedAt === null) {
+      deleteNote.textContent = defaultNote;
+      deleteButton.textContent = "Yêu cầu xóa tài khoản";
+    } else {
+      deleteNote.textContent = "Bạn đã gửi yêu cầu xóa tài khoản. Tài khoản sẽ bị xóa vào ngày " +
+        getDeleteDate(requestedAt) + ". Trước ngày đó bạn có thể hủy yêu cầu.";
+      deleteButton.textContent = "Hủy yêu cầu xóa";
+    }
+  }
+  render();
+
+  deleteButton.addEventListener("click", async function () {
+    const current = getSettings();
+
+    // Đã gửi yêu cầu -> bấm lần nữa là hủy yêu cầu
+    if (current.deleteRequestedAt !== null) {
+      current.deleteRequestedAt = null;
+      saveSettings(current);
+      render();
+      showNotice("Đã hủy yêu cầu xóa tài khoản", "Tài khoản của bạn tiếp tục hoạt động bình thường.");
+      return;
+    }
+
+    // Bác sĩ còn lịch đã xác nhận thì chưa được gửi yêu cầu (theo ghi chú trên thẻ)
+    if (isDoctor) {
+      const confirmedCount = countBy(getDoctorAppointments(), function (item) { return item.status === "sap-toi"; });
+      if (confirmedCount > 0) {
+        await showPopup({
+          type: "warning",
+          title: "Chưa thể gửi yêu cầu",
+          message: "Bạn còn " + confirmedCount + " lịch hẹn đã xác nhận. Hãy hoàn thành các lịch này trước khi yêu cầu xóa tài khoản.",
+          confirmText: "Đã hiểu"
+        });
+        return;
+      }
+    }
+
+    const isConfirmed = await showPopup({
+      type: "danger",
+      title: "Xóa tài khoản",
+      message: isDoctor
+        ? "Gửi yêu cầu xóa tài khoản? Hồ sơ của bạn sẽ bị ẩn khỏi danh sách bác sĩ sau 30 ngày."
+        : "Gửi yêu cầu xóa tài khoản? Tài khoản và lịch sử khám sẽ bị xóa vĩnh viễn sau 30 ngày, các lịch hẹn sắp tới sẽ bị hủy.",
+      cancelText: "Quay lại",
+      confirmText: "Gửi yêu cầu",
+      danger: true
+    });
+    if (isConfirmed === false) {
+      return;
+    }
+    current.deleteRequestedAt = Date.now();
+    saveSettings(current);
+    render();
+    showNotice("Đã gửi yêu cầu xóa tài khoản",
+      "Tài khoản sẽ bị xóa vào ngày " + getDeleteDate(current.deleteRequestedAt) + ". Bạn có thể hủy yêu cầu trước ngày đó.");
+  });
+}
+
+function setupSettings() {
+  setupAvatarSettings();
+  setupPasswordForm();
+  setupNotifySettings();
+  setupSecuritySettings();
+  setupDeleteAccount();
 }
 
 
@@ -1059,24 +1660,30 @@ if (currentUser === null) {
   // Tải lịch hẹn thật từ database (chạy ngầm, xong thì vẽ lại danh sách)
   loadServerAppointments();
 
-  // Mở khung theo #... trên link (VD: ho-so.html#lich-hen), không hợp lệ thì mở khung đầu tiên
-  const menuItems = ACCOUNT_MENUS[viewerRole];
-  let firstPanel = menuItems[0].panel;
-  const hashPanel = window.location.hash.replace("#", "");
-  for (const item of menuItems) {
-    if (item.panel === hashPanel) {
-      firstPanel = hashPanel;
-    }
-  }
-  openPanel(firstPanel);
+  setupSettings();
 
-  // Khi bấm nút "Lịch hẹn bệnh nhân" (#lich-kham) ngay trong trang ho-so -> mở đúng panel và tải lại dữ liệu mới nhất
+  // Bác sĩ: mục đầu của đường dẫn là "Khu làm việc" (về Lịch hẹn bệnh nhân), không phải Trang chủ
+  if (isDoctor) {
+    const crumbHome = document.getElementById("crumb-home");
+    crumbHome.textContent = "Khu làm việc";
+    crumbHome.href = "ho-so.html#lich-kham";
+  }
+
+  // Mở khung theo #... trên link (VD: ho-so.html#lich-hen, ho-so.html#cai-dat),
+  // không hợp lệ thì mở khung đầu tiên của vai trò
+  const hashPanel = window.location.hash.replace("#", "");
+  openPanel(isValidPanel(hashPanel) ? hashPanel : ACCOUNT_MENUS[viewerRole][0].panel);
+
+  // Bấm link tới khung khác ngay trong trang này (nút bánh răng, "Hồ sơ cá nhân", menu header của
+  // bác sĩ, "Khu làm việc") -> trình duyệt chỉ đổi #..., mình mở đúng khung và tải lại lịch hẹn mới nhất
   window.addEventListener("hashchange", function () {
     const nextHash = window.location.hash.replace("#", "");
-    const valid = menuItems.some(function (item) { return item.panel === nextHash; });
-    if (valid) {
+    if (isValidPanel(nextHash) && nextHash !== currentPanelId) {
       openPanel(nextHash);
-      loadServerAppointments();
+      window.scrollTo({ top: 0 });
+      if (nextHash !== SETTINGS_PANEL) {
+        loadServerAppointments();
+      }
     }
   });
 }

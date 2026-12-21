@@ -21,7 +21,7 @@
    startTime / endTime : giờ bắt đầu và kết thúc ca làm                      */
 const doctorData = [
   {
-    id: 1, name: "ThS. Trần Ngọc C", letter: "C", type: "bac-si",
+    id: 1, name: "ThS. Trần Ngọc T", letter: "T", type: "bac-si",
     specialty: "Nội tổng quát & Lão khoa", rating: 4.9, visits: 128, experience: 12,
     workplace: "Bệnh viện Đại học Y Dược TP.HCM",
     treats: "Tăng huyết áp, Đái tháo đường, Bệnh lý tim mạch người cao tuổi",
@@ -235,41 +235,101 @@ function escapeHTML(text) {
 
 /* ---------- 3. DỊCH VỤ CỦA TỪNG BÁC SĨ ----------
    Giá dịch vụ tính theo giá khám của bác sĩ đó.
-   online: true -> dịch vụ qua video, không tính phí di chuyển */
+   place: hình thức khám -> quyết định có cần địa chỉ và phí di chuyển không
+     "home"   : đến nhà người bệnh (cần địa chỉ, có phí di chuyển)
+     "online" : gọi video trực tuyến
+     "center" : người bệnh đến trung tâm HomeCare
+     "remote" : kê đơn từ xa, gửi đơn thuốc điện tử
+   Theo Figma, bác sĩ có 4 gói theo thứ tự: Khám bệnh tại nhà, Tư vấn online,
+   Khám tại trung tâm HomeCare, Kê thuốc theo đơn.
+   (Bảng giá phía máy chủ nằm ở api/_lib/catalog.js – sửa ở đây thì sửa cả bên đó.) */
 function getServices(doctor) {
   if (doctor.type === "dieu-duong") {
     return [
       { id: "cham-soc-2h", name: "Chăm sóc tại nhà (2 giờ)", duration: "120 phút", price: doctor.price,
-        desc: "Điều dưỡng đến nhà chăm sóc theo yêu cầu" },
+        desc: "Điều dưỡng đến nhà chăm sóc theo yêu cầu", place: "home" },
       { id: "cham-soc-4h", name: "Chăm sóc tại nhà (4 giờ)", duration: "240 phút", price: doctor.price * 2 - 50000,
-        desc: "Tiết kiệm hơn so với đặt 2 lần lẻ" },
+        desc: "Tiết kiệm hơn so với đặt 2 lần lẻ", place: "home" },
       { id: "lay-mau", name: "Lấy mẫu xét nghiệm tại nhà", duration: "20 phút", price: 120000,
-        desc: "Mẫu được gửi về phòng xét nghiệm đạt chuẩn ISO 15189" },
+        desc: "Mẫu được gửi về phòng xét nghiệm đạt chuẩn ISO 15189", place: "home" },
       { id: "tiem-truyen", name: "Tiêm / truyền dịch theo đơn", duration: "30 - 90 phút", price: doctor.price + 80000,
-        desc: "Bắt buộc có đơn thuốc của bác sĩ" }
+        desc: "Bắt buộc có đơn thuốc của bác sĩ", place: "home" }
     ];
   }
 
   return [
     { id: "kham-tai-nha", name: "Khám bệnh tại nhà", duration: "45 - 60 phút", price: doctor.price,
-      desc: "Bác sĩ đến tận nhà thăm khám, tư vấn và kê đơn" },
-    { id: "tai-kham", name: "Tái khám tại nhà", duration: "30 phút", price: Math.round(doctor.price * 0.7 / 1000) * 1000,
-      desc: "Dành cho người bệnh đã khám trong vòng 30 ngày" },
-    { id: "kham-xet-nghiem", name: "Khám + xét nghiệm máu cơ bản", duration: "60 - 75 phút", price: doctor.price + 250000,
-      desc: "Lấy mẫu tại nhà, trả kết quả online sau 24 giờ" },
-    { id: "tu-van-video", name: "Tư vấn qua video", duration: "30 phút", price: 150000,
-      desc: "Gọi video với bác sĩ, không mất phí di chuyển", online: true }
+      desc: "Bác sĩ đến tận nhà thăm khám, tư vấn và kê đơn", place: "home" },
+    { id: "tu-van-online", name: "Tư vấn online", duration: "30 phút", price: 150000,
+      desc: "Gọi video với bác sĩ, không cần di chuyển", place: "online" },
+    { id: "kham-trung-tam", name: "Khám tại trung tâm HomeCare", duration: "30 phút", price: 200000,
+      desc: "Đến trung tâm khám đúng giờ hẹn, không phải chờ", place: "center" },
+    { id: "ke-thuoc", name: "Kê thuốc theo đơn", duration: "15 phút", price: 100000,
+      desc: "Bác sĩ xem đơn cũ, kê lại thuốc và gửi đơn điện tử trong ngày", place: "remote" }
   ];
 }
 
-// Tìm 1 dịch vụ theo id trong danh sách dịch vụ của bác sĩ
+/* Các gói cũ đã ngừng nhận đặt mới. Giữ lại tên để lịch hẹn cũ (đã đặt trước khi đổi
+   bảng dịch vụ) vẫn hiện đúng tên dịch vụ ở trang hồ sơ. legacy: true = không đặt mới được */
+const LEGACY_SERVICES = [
+  { id: "tai-kham", name: "Tái khám tại nhà", place: "home", legacy: true },
+  { id: "kham-xet-nghiem", name: "Khám + xét nghiệm máu cơ bản", place: "home", legacy: true },
+  { id: "tu-van-video", name: "Tư vấn online", place: "online", legacy: true }
+];
+
+// Tên ngắn của hình thức khám (ô "Hình thức" ở phần tóm tắt lịch hẹn)
+const PLACE_NAMES = {
+  home: "Khám tại nhà",
+  online: "Gọi video trực tuyến",
+  center: "Khám tại trung tâm HomeCare",
+  remote: "Kê đơn từ xa"
+};
+
+// Mô tả đầy đủ cho các hình thức KHÔNG đến nhà (thay cho dòng địa chỉ)
+const PLACE_DETAILS = {
+  online: "Gọi video trực tuyến – link gửi qua SMS trước giờ hẹn",
+  center: "Khám tại trung tâm HomeCare – Khu phố 6, P. Linh Trung, TP. Thủ Đức",
+  remote: "Kê đơn từ xa – đơn thuốc điện tử gửi qua SMS trong ngày"
+};
+
+// Dịch vụ này bác sĩ có đến nhà không (đến nhà mới cần địa chỉ + phí di chuyển)
+function isHomeService(service) {
+  return service === null || service === undefined || service.place === undefined || service.place === "home";
+}
+
+// Trả tiền mặt chỉ áp dụng khi gặp trực tiếp bác sĩ (tại nhà hoặc tại trung tâm)
+function isCashAllowed(service) {
+  return isHomeService(service) || service.place === "center";
+}
+
+// Tìm 1 dịch vụ theo id trong danh sách dịch vụ của bác sĩ (kể cả gói cũ, để hiện tên)
 function findService(doctor, serviceId) {
   for (const service of getServices(doctor)) {
     if (service.id === serviceId) {
       return service;
     }
   }
+  for (const service of LEGACY_SERVICES) {
+    if (service.id === serviceId) {
+      return service;
+    }
+  }
   return null;
+}
+
+// Chỉ tìm trong các gói ĐANG nhận đặt lịch (trang đặt lịch, thanh toán dùng hàm này)
+function findBookableService(doctor, serviceId) {
+  const service = findService(doctor, serviceId);
+  return service !== null && service.legacy !== true ? service : null;
+}
+
+// "0376906209" -> "0376 906 209" cho dễ đọc. Số không đủ 10 chữ số thì giữ nguyên
+function formatPhone(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length === 10) {
+    return digits.slice(0, 4) + " " + digits.slice(4, 7) + " " + digits.slice(7);
+  }
+  return String(phone || "");
 }
 
 
@@ -389,43 +449,87 @@ function getCurrentUser() {
   return readStorage("homecare_user", null);
 }
 
-// Danh sách lịch hẹn của khách hàng.
-// Lần đầu mở (chưa có gì) -> tạo sẵn 3 lịch hẹn mẫu để trang hồ sơ không bị trống.
-function getAppointments() {
-  let list = readStorage("homecare_appointments", null);
+/* Danh sách lịch hẹn của khách hàng ĐANG ĐĂNG NHẬP.
+   Mỗi tài khoản có danh sách riêng (khóa localStorage kèm số điện thoại), nhờ vậy
+   tài khoản mới sẽ thấy "Bạn chưa có lịch hẹn nào" đúng như bản thiết kế Figma,
+   không lẫn lịch hẹn của tài khoản khác dùng chung trình duyệt.
+   Riêng tài khoản dùng thử (0912345678) được tạo sẵn 3 lịch hẹn mẫu. */
+const DEMO_CUSTOMER_PHONE = "0912345678";
+const APPOINTMENT_KEY_PREFIX = "homecare_appointments_";
 
-  if (list === null) {
-    list = [
+function getAppointmentKey() {
+  const user = getCurrentUser();
+  const phone = user !== null ? String(user.phone || user.username || "") : "";
+  return APPOINTMENT_KEY_PREFIX + (phone !== "" ? phone : "khach");
+}
+
+function getAppointments() {
+  const key = getAppointmentKey();
+  let list = readStorage(key, null);
+
+  if (Array.isArray(list) === false) {
+    list = [];
+    if (key === APPOINTMENT_KEY_PREFIX + DEMO_CUSTOMER_PHONE) {
+      list = [
       {
         code: "HC204517", doctorId: 1, serviceId: "kham-tai-nha",
         date: toDateKey(addDays(3)), time: "09:00",
-        patientName: "Nguyễn Văn A", phone: "0901234567",
+        patientName: "Nguyễn Văn A", phone: DEMO_CUSTOMER_PHONE,
         address: "12 Đường số 6, P. Linh Trung, TP. Thủ Đức",
         total: 330000, payment: "Tiền mặt khi khám xong", status: "sap-toi"
       },
       {
         code: "HC198342", doctorId: 3, serviceId: "kham-tai-nha",
         date: toDateKey(addDays(-12)), time: "17:30",
-        patientName: "Nguyễn Minh K (con)", phone: "0901234567",
+        patientName: "Nguyễn Minh K (con)", phone: DEMO_CUSTOMER_PHONE,
         address: "12 Đường số 6, P. Linh Trung, TP. Thủ Đức",
         total: 310000, payment: "Ví MoMo", status: "hoan-thanh"
       },
       {
         code: "HC187725", doctorId: 9, serviceId: "cham-soc-2h",
         date: toDateKey(addDays(-25)), time: "08:00",
-        patientName: "Nguyễn Văn B (bố)", phone: "0901234567",
+        patientName: "Nguyễn Văn B (bố)", phone: DEMO_CUSTOMER_PHONE,
         address: "12 Đường số 6, P. Linh Trung, TP. Thủ Đức",
         total: 230000, payment: "Chuyển khoản ngân hàng", status: "da-huy"
       }
-    ];
-    writeStorage("homecare_appointments", list);
+      ];
+    }
+    writeStorage(key, list);
   }
 
   return list;
 }
 
 function saveAppointments(list) {
-  writeStorage("homecare_appointments", list);
+  writeStorage(getAppointmentKey(), list);
+}
+
+// Tất cả khóa localStorage đang chứa lịch hẹn của khách hàng (mọi tài khoản trên trình duyệt này)
+function getAppointmentKeys() {
+  const keys = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key !== null && key.indexOf(APPOINTMENT_KEY_PREFIX) === 0) {
+        keys.push(key);
+      }
+    }
+  } catch (error) {
+    // localStorage bị chặn -> coi như không có
+  }
+  return keys;
+}
+
+// Lịch hẹn mà các khách hàng trên trình duyệt này đã đặt (phía bác sĩ dùng để thấy lịch đặt với mình)
+function getAllLocalAppointments() {
+  let all = [];
+  for (const key of getAppointmentKeys()) {
+    const list = readStorage(key, []);
+    if (Array.isArray(list)) {
+      all = all.concat(list);
+    }
+  }
+  return all;
 }
 
 
