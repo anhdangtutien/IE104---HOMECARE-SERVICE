@@ -7,6 +7,7 @@
    GET  /api/auth                      -> người đang đăng nhập + cấu hình máy chủ
    POST /api/auth?action=send-otp      { phone }               -> tạo và "gửi" mã OTP
    POST /api/auth?action=verify-otp    { phone, code, role }   -> kiểm tra mã, đăng nhập
+   POST /api/auth?action=change-password { currentPassword, newPassword } -> đổi mật khẩu (trang Cài đặt tài khoản)
    POST /api/auth?action=logout                                -> đăng xuất
 
    CHẾ ĐỘ DEMO: chưa thuê dịch vụ gửi SMS, nên mã OTP được trả về trong
@@ -347,6 +348,40 @@ async function updateProfile(req, res) {
   sendJson(res, 200, { ok: true, profile: merged });
 }
 
+/* Đổi mật khẩu (trang Cài đặt tài khoản – theo Figma).
+   - Phải đang đăng nhập.
+   - Tài khoản đã có mật khẩu: bắt buộc nhập đúng mật khẩu hiện tại.
+   - Tài khoản mới chỉ đăng nhập bằng OTP (chưa có mật khẩu): phiên đăng nhập đã được
+     xác thực bằng mã OTP nên cho đặt mật khẩu lần đầu. */
+async function changePassword(req, res) {
+  const session = auth.requireUser(req);
+  const body = await readJson(req);
+  const currentPassword = String(body.currentPassword || "");
+  const newPassword = String(body.newPassword || "");
+
+  if (newPassword.length < 6 || newPassword.length > 100) {
+    throw new HttpError(400, "Mật khẩu mới phải có từ 6 đến 100 ký tự");
+  }
+
+  const rows = await db.select("users", { id: session.uid }, { limit: 1 });
+  const user = rows[0];
+  if (user === undefined) {
+    throw new HttpError(404, "Không tìm thấy tài khoản");
+  }
+
+  if (user.password_hash) {
+    if (auth.safeEqual(user.password_hash, auth.hashPassword(currentPassword)) === false) {
+      throw new HttpError(400, "Mật khẩu hiện tại không chính xác");
+    }
+    if (currentPassword === newPassword) {
+      throw new HttpError(400, "Mật khẩu mới phải khác mật khẩu hiện tại");
+    }
+  }
+
+  await db.update("users", { id: user.id }, { password_hash: auth.hashPassword(newPassword) });
+  sendJson(res, 200, { ok: true });
+}
+
 const handler = handle(async function (req, res) {
   const action = getQuery(req).get("action");
 
@@ -390,6 +425,8 @@ const handler = handle(async function (req, res) {
     await register(req, res);
   } else if (action === "login-password") {
     await loginPassword(req, res);
+  } else if (action === "change-password") {
+    await changePassword(req, res);
   } else if (action === "logout") {
     auth.clearSessionCookie(req, res);
     sendJson(res, 200, { ok: true });

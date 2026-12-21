@@ -43,8 +43,9 @@ function cleanText(value, maxLength) {
 
 // Dòng trong database (tên cột snake_case) -> object gửi cho trình duyệt (camelCase)
 function toClient(row) {
+  // Lịch không đến nhà (gọi video, khám tại trung tâm, kê đơn từ xa): hiện hình thức khám thay cho địa chỉ
   const address = row.is_online
-    ? "Tư vấn qua video (link gửi qua SMS)"
+    ? catalog.getPlaceDetail(row.service_id)
     : row.street + ", " + row.ward + ", TP. Thủ Đức";
 
   return {
@@ -192,8 +193,9 @@ async function handlePost(req, res) {
     throw new HttpError(400, "Vui lòng mô tả triệu chứng khác");
   }
 
-  // Địa chỉ: bắt buộc khi khám tại nhà, bỏ qua khi tư vấn video
-  const isOnline = service.online === true;
+  // Địa chỉ: bắt buộc khi bác sĩ đến nhà, bỏ qua với các hình thức khác
+  // (cột is_online trong database = "không đến nhà": gọi video, khám tại trung tâm, kê đơn từ xa)
+  const isOnline = catalog.isHomeService(service) === false;
   const ward = isOnline ? "" : cleanText(body.ward, 100);
   const street = isOnline ? "" : cleanText(body.street, 200);
   if (isOnline === false && (ward === "" || street.length < 5)) {
@@ -201,6 +203,10 @@ async function handlePost(req, res) {
   }
 
   const paymentMethod = catalog.PAYMENT_NAMES[body.paymentMethod] ? body.paymentMethod : "cash";
+  // Tiền mặt chỉ nhận khi gặp trực tiếp bác sĩ (theo Figma: "Không áp dụng cho tư vấn online")
+  if (paymentMethod === "cash" && catalog.isCashAllowed(service) === false) {
+    throw new HttpError(400, "Dịch vụ này không áp dụng trả tiền mặt. Vui lòng chọn phương thức thanh toán khác.");
+  }
   const promoCode = cleanText(body.promoCode, 20).toUpperCase();
   const money = catalog.calculateMoney(service, promoCode, paymentMethod);
 
