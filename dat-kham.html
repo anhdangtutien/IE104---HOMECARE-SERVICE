@@ -78,9 +78,34 @@
           <button type="submit" class="btn btn-primary btn-pill">Tìm kiếm</button>
         </form>
 
-        <button type="button" class="btn btn-outline btn-pill" id="filter-button" aria-expanded="true" aria-controls="filter-panel">
-          <i class="fa-solid fa-filter"></i> Bộ lọc
-        </button>
+        <!-- Nút "Bộ lọc" mở bảng lọc nổi ngay dưới nút (theo Figma "Find Doctor – Bộ lọc mở").
+             Bảng có 2 ô chọn giống thanh lọc nhanh bên dưới, kèm nút "Bỏ chọn tất cả" và "Áp dụng" -->
+        <div class="filter-wrap" id="filter-wrap">
+          <button type="button" class="btn btn-outline btn-pill" id="filter-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="filter-popup">
+            <i class="fa-solid fa-filter"></i> Bộ lọc
+          </button>
+
+          <div class="filter-popup" id="filter-popup" role="dialog" aria-labelledby="filter-popup-title" hidden>
+            <h2 id="filter-popup-title">Bộ lọc</h2>
+            <div class="filter-popup-field">
+              <label for="popup-specialty">Chuyên khoa</label>
+              <select id="popup-specialty"></select>
+            </div>
+            <div class="filter-popup-field">
+              <label for="popup-sort">Sắp xếp theo</label>
+              <select id="popup-sort">
+                <option value="default">Mặc định</option>
+                <option value="visits">Nhiều lượt khám nhất</option>
+                <option value="price-asc">Giá: thấp đến cao</option>
+                <option value="price-desc">Giá: cao đến thấp</option>
+              </select>
+            </div>
+            <div class="filter-popup-buttons">
+              <button type="button" class="btn btn-outline" id="filter-clear">Bỏ chọn tất cả</button>
+              <button type="button" class="btn btn-primary" id="filter-apply">Áp dụng</button>
+            </div>
+          </div>
+        </div>
 
         <!-- 2 tab: data-type cho JS biết đang lọc loại nào -->
         <div class="tabs">
@@ -89,7 +114,10 @@
         </div>
       </div>
 
-      <!-- Bảng bộ lọc: mở sẵn, bấm nút "Bộ lọc" để ẩn / hiện -->
+      <!-- Nền mờ phía sau bảng lọc nổi: bấm vào để đóng bảng -->
+      <div class="filter-backdrop" id="filter-backdrop" hidden></div>
+
+      <!-- Thanh lọc nhanh: luôn hiện, đổi là danh sách lọc ngay -->
       <!-- AI prompt: "Trang đặt lịch khám: thêm bộ lọc theo chuyên ngành, bỏ phần đánh giá sao" -->
       <div class="filter-panel show" id="filter-panel">
         <div class="filter-field">
@@ -154,6 +182,8 @@
   <!-- FOOTER: được chèn tự động bởi js/layout.js -->
   <div id="site-footer"></div>
 
+  <!-- Tiện ích dùng chung: popup, nút lên đầu trang -->
+  <script src="js/tien-ich.js"></script>
   <script src="js/layout.js"></script>
   <script src="js/dat-kham.js"></script>
 </body>

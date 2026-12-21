@@ -8,7 +8,7 @@
 | **Đề tài** | Website đặt lịch chăm sóc sức khỏe tại nhà **HomeCare** |
 | **Công nghệ** | Giao diện: HTML5 · CSS3 · JavaScript thuần (không framework, không thư viện JS) |
 | **Backend** | Node.js thuần chạy dạng **Vercel Functions** (thư mục `api/`) · cơ sở dữ liệu **Supabase (PostgreSQL)** · cổng thanh toán **VNPay sandbox** |
-| **Quy mô** | 14 trang HTML · 16 file CSS · 15 file JS giao diện · 5 API (có chú thích tiếng Việt) |
+| **Quy mô** | 14 trang HTML · 16 file CSS · 16 file JS giao diện · 5 API (có chú thích tiếng Việt) |
 | **Thiết kế** | Dựng theo bản thiết kế Figma của nhóm, có responsive cho điện thoại và máy tính bảng |
 
 ---
@@ -48,6 +48,21 @@
 | 14 | Hồ sơ của tôi | `ho-so.html` | Một trang cho 2 vai trò. **Khách hàng**: xem/lọc/hủy lịch hẹn (lịch thật tải từ database), sửa thông tin. **Bác sĩ**: xác nhận/từ chối/hoàn thành lịch hẹn, sửa hồ sơ hành nghề, chọn ngày làm việc. Có đăng xuất |
 
 > Trang **Tin tức** đã được bỏ theo góp ý của giảng viên.
+
+### 2.1b. Đồng bộ chức năng theo bản thiết kế Figma (tháng 12/2026)
+
+Website được chỉnh lại để khớp với file Figma **HomeCare** (trang *Design* + *Component*). Các thay đổi chính:
+
+| Khu vực | Thay đổi |
+|---|---|
+| Dùng chung | Thay toàn bộ `alert()` / `confirm()` bằng **popup** theo Figma (`showPopup` trong `js/tien-ich.js`): đăng nhập / đăng ký thành công, sắp ra mắt, đăng xuất, hủy lịch, từ chối lịch, xác nhận / từ chối thành công. Thêm **nút lên đầu trang** ở cuối mọi trang. Đổi tên "Gọi video với bác sĩ" → **"Tư vấn online"** |
+| Thanh trên cùng | Đã đăng nhập: nút **bánh răng** (Cài đặt tài khoản) + nút **"Hồ sơ cá nhân"** |
+| Gói dịch vụ của bác sĩ | 4 gói theo thứ tự: **Khám bệnh tại nhà**, **Tư vấn online** (150.000đ), **Khám tại trung tâm HomeCare** (200.000đ), **Kê thuốc theo đơn** (100.000đ). Chỉ gói đến nhà mới cần địa chỉ và tính phí di chuyển. Tư vấn online và kê thuốc không nhận tiền mặt (máy chủ cũng kiểm tra) |
+| Đặt khám theo bác sĩ | Nút **Bộ lọc** mở bảng lọc nổi (Chuyên khoa, Sắp xếp theo, *Bỏ chọn tất cả*, *Áp dụng*); không có kết quả thì hiện **"Xóa bộ lọc"** |
+| Hồ sơ bác sĩ | Hiện "4.9 (128 lượt khám)"; nút phụ **"Tư vấn online"** sang trang đặt lịch với gói online chọn sẵn |
+| Thanh toán | Lịch không đến nhà hiện dòng **"Hình thức"** thay cho "Địa điểm"; bấm *Áp dụng* khi chưa nhập mã thì báo kèm mã dùng thử |
+| Hồ sơ khách hàng | Tài khoản mới hiện **"Bạn chưa có lịch hẹn nào"** (lịch hẹn lưu riêng theo từng tài khoản; tài khoản dùng thử `0912345678` có 3 lịch mẫu); khung **thông báo** sau khi lưu; khung **Cài đặt tài khoản** (ảnh đại diện, đổi mật khẩu, thông báo, bảo mật đăng nhập, xóa tài khoản) |
+| Bác sĩ | **Khu làm việc riêng**: đăng nhập xong vào thẳng *Lịch hẹn bệnh nhân*; header chỉ còn *Lịch hẹn bệnh nhân / Lịch làm việc / Hồ sơ hành nghề*, footer có cột *Khu làm việc*; mở trang dành cho khách hàng thì tự quay về khu làm việc (không đặt lịch, không đăng ký làm bác sĩ lần nữa). Thẻ lịch hẹn có dòng **"Đặt hộ bởi tài khoản ..."**; xác nhận / từ chối có popup và khung thông báo; mục **"Hồ sơ của tôi"** mở trang hồ sơ công khai ở **chế độ xem trước** |
 
 ### 2.2. Luồng sử dụng chính
 
@@ -163,6 +178,7 @@ flowchart LR
 |---|---|
 | `POST /api/auth?action=send-otp` | Tạo mã OTP 6 số (hạn 5 phút, 60 giây mới gửi lại được). **Chế độ demo**: chưa gửi SMS thật, mã được trả về để hiện trên màn hình |
 | `POST /api/auth?action=verify-otp` | Kiểm tra mã (sai tối đa 5 lần), tạo tài khoản nếu là lần đầu, đặt cookie đăng nhập |
+| `POST /api/auth?action=change-password` | Đổi mật khẩu ở trang Cài đặt tài khoản (phải đăng nhập; tài khoản đã có mật khẩu thì phải nhập đúng mật khẩu hiện tại) |
 | `GET /api/auth` · `POST /api/auth?action=logout` | Người đang đăng nhập + cấu hình máy chủ · Đăng xuất |
 | `GET /api/bookings` | Lịch hẹn của tôi (bác sĩ: lịch bệnh nhân đặt với mình). `?code=` xem 1 lịch; `?doctorId=&slots=1` các khung giờ đã có người đặt |
 | `POST /api/bookings` | Tạo lịch hẹn – **bắt buộc đăng nhập** |
@@ -228,6 +244,7 @@ homecare/
 │       goi-cham-soc.css, huong-dan.css, about.css,
 │       contact.css, ho-so.css
 ├── js/
+│   ├── tien-ich.js            Popup thay alert/confirm + nút lên đầu trang (nạp đầu tiên ở mọi trang)
 │   ├── layout.js              Chèn header/footer, tô sáng menu, menu di động (dùng chung)
 │   ├── du-lieu.js             Dữ liệu bác sĩ + hàm dùng chung cho luồng đặt lịch
 │   ├── api.js                 Gọi API máy chủ (fetch), dùng ở các trang cần đăng nhập/đặt lịch
@@ -385,6 +402,8 @@ git push
 - Đăng nhập bằng mật khẩu vẫn là mô phỏng; mọi tài khoản bác sĩ được xem như cùng một bác sĩ mẫu (id = 1). Chọn vai trò "Bác sĩ" khi đăng nhập OTP chưa có bước duyệt.
 - Thanh toán chỉ chạy trên **môi trường thử nghiệm** VNPay; chuyển khoản, MoMo vẫn mô phỏng.
 - Phần sửa hồ sơ, lịch làm việc của bác sĩ vẫn lưu `localStorage`.
+- Trang **Cài đặt tài khoản**: chỉ *đổi mật khẩu* là gọi máy chủ. Ảnh đại diện lưu ở trình duyệt; các ô *thông báo*, *xác thực 2 bước*, *đăng xuất khỏi thiết bị khác* và *yêu cầu xóa tài khoản* mới ghi nhận lựa chọn (mô phỏng), chưa có hệ thống phía sau.
+- Gói *Khám tại trung tâm HomeCare* và *Kê thuốc theo đơn* dùng chung quy trình đặt lịch với các gói khác (chọn bác sĩ, ngày giờ), chưa có màn hình riêng để gửi đơn thuốc cũ.
 
 **Hướng phát triển:** gửi SMS OTP thật, tài khoản bác sĩ riêng có duyệt hồ sơ, đưa danh sách bác sĩ vào database, thông báo nhắc lịch qua email/SMS, bổ sung đánh giá thật từ khách hàng.
 

@@ -71,6 +71,8 @@
               <div class="date-options" id="date-options"></div>
               <p class="slot-label">Khung giờ còn trống</p>
               <div class="slot-options" id="slot-options"></div>
+              <!-- Chỉ hiện sau khi chọn ngày (JS bật/tắt thuộc tính hidden) -->
+              <p class="slot-note" id="slot-note" hidden>Giờ gạch ngang là giờ bác sĩ đã có lịch khác.</p>
               <p class="error-text" id="time-error"></p>
             </section>
 
@@ -208,6 +210,8 @@
  
   <div id="site-footer"></div>
 
+  <!-- Tiện ích dùng chung: popup, nút lên đầu trang -->
+  <script src="js/tien-ich.js"></script>
   <script src="js/layout.js"></script>
   <script src="js/du-lieu.js"></script>
   <script src="js/api.js"></script>

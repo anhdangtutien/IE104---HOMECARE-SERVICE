@@ -41,13 +41,23 @@
   <main class="page-gray">
     <div class="container">
 
+      <!-- Bác sĩ xem trước hồ sơ của mình: JS đổi 2 link đầu thành "Khu làm việc > Hồ sơ của tôi" -->
       <nav class="breadcrumb profile-breadcrumb">
-        <a href="index.html">Trang chủ</a>
+        <a href="index.html" id="crumb-home">Trang chủ</a>
         <i class="fa-solid fa-chevron-right"></i>
-        <a href="dat-kham.html">Đặt khám</a>
+        <a href="dat-kham.html" id="crumb-list">Đặt khám</a>
         <i class="fa-solid fa-chevron-right"></i>
         <span id="crumb-name">Hồ sơ bác sĩ</span>
       </nav>
+
+      <!-- Khung "Chế độ xem trước" (theo Figma): chỉ hiện khi đăng nhập bằng tài khoản bác sĩ -->
+      <div class="notice" id="preview-notice" hidden>
+        <span class="notice-icon"><i class="fa-solid fa-eye"></i></span>
+        <div class="notice-text">
+          <strong>Chế độ xem trước</strong>
+          <span>Đây là trang hồ sơ mà bệnh nhân nhìn thấy. Nút đặt lịch được ẩn vì bạn đang đăng nhập bằng tài khoản bác sĩ.</span>
+        </div>
+      </div>
 
       <!-- Toàn bộ hồ sơ. Nếu id trên link sai, JS sẽ thay khung này bằng thông báo lỗi -->
       <div id="doctor-profile">
@@ -65,7 +75,7 @@
               <p class="profile-specialty" id="doctor-specialty"></p>
 
               <ul class="profile-meta">
-                <li><i class="fa-solid fa-user-check"></i> <span id="doctor-rating"></span></li>
+                <li><i class="fa-solid fa-star"></i> <span id="doctor-rating"></span></li>
                 <li><i class="fa-solid fa-briefcase-medical"></i> <span id="doctor-experience"></span></li>
                 <li><i class="fa-regular fa-hospital"></i> <span id="doctor-workplace"></span></li>
                 <li><i class="fa-solid fa-location-dot"></i> <span id="doctor-area"></span></li>
@@ -79,8 +89,9 @@
             <a href="dat-lich.html" class="btn btn-primary btn-block" id="book-button">
               <i class="fa-regular fa-calendar-check"></i> Đặt lịch khám tại nhà
             </a>
-            <a href="dich-vu.html#goi-video" class="btn btn-outline btn-block">
-              <i class="fa-solid fa-video"></i> Tư vấn qua video
+            <!-- Sang trang đặt lịch với gói "Tư vấn online" chọn sẵn (JS gắn link). Điều dưỡng không có gói này -> JS ẩn nút -->
+            <a href="dat-lich.html" class="btn btn-outline btn-block" id="online-button">
+              <i class="fa-solid fa-video"></i> Tư vấn online
             </a>
           </div>
         </section>
@@ -127,7 +138,7 @@
                   <tbody id="service-rows"></tbody>
                 </table>
               </div>
-              <p class="note">* Giá chưa gồm phí di chuyển 30.000đ/lượt (tư vấn video không tính phí này).</p>
+              <p class="note">* Giá chưa gồm phí di chuyển 30.000đ/lượt. Phí này chỉ tính khi bác sĩ đến nhà (tư vấn online, khám tại trung tâm, kê thuốc theo đơn không tính).</p>
             </section>
 
             <!-- Tab 3: Lịch làm việc -->
@@ -179,6 +190,8 @@
   <!-- FOOTER: được chèn tự động bởi js/layout.js -->
   <div id="site-footer"></div>
 
+  <!-- Tiện ích dùng chung: popup, nút lên đầu trang -->
+  <script src="js/tien-ich.js"></script>
   <script src="js/layout.js"></script>
   <script src="js/du-lieu.js"></script>
   <script src="js/chi-tiet-bac-si.js"></script>
