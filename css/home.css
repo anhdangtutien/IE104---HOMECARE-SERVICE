@@ -407,14 +407,18 @@
   align-items: center;
   justify-content: center;
   height: 90px;
-  padding: 8px;
+  padding: 14px;               /* theo Figma: logo nằm trong khung 149 x 62 */
   background-color: var(--white);
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
+/* Logo co vừa khung và giữ đúng tỉ lệ (không bị cắt, không bị kéo méo),
+   dù ảnh gốc là hình vuông hay hình chữ nhật */
 .partner-item img {
-  max-height: 74px;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 

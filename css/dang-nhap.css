@@ -489,27 +489,11 @@
   background-color: #f9fafb;
 }
 
-.icon-facebook {
-  color: #1877f2;
-  font-size: 18px;
-}
-
-.icon-google {
-  color: #ea4335;
-  font-size: 17px;
-}
-
-.icon-zalo {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background-color: #0068ff;
-  color: var(--white);
-  font-size: 10px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* Icon mạng xã hội là file SVG xuất từ Figma (images/icon-*.svg), cỡ 20 x 20 */
+.social-btn img {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 .register-text {
