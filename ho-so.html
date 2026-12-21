@@ -88,6 +88,17 @@
             </div>
           </div>
 
+          <!-- Khung nhắc màu vàng: bác sĩ mới đăng ký chưa điền xong Hồ sơ hành nghề
+               (bệnh nhân chưa thấy hồ sơ). JS bỏ thuộc tính hidden khi cần -->
+          <div class="notice notice-warning" id="profile-warning" hidden>
+            <span class="notice-icon"><i class="fa-solid fa-exclamation"></i></span>
+            <div class="notice-text">
+              <strong>Hồ sơ hành nghề chưa hoàn tất</strong>
+              <span>Bệnh nhân chưa thấy bạn trong danh sách bác sĩ. Hãy điền nơi công tác, số năm kinh nghiệm
+                và giá khám ở mục <a href="ho-so.html#ho-so-hanh-nghe">Hồ sơ hành nghề</a> rồi bấm lưu.</span>
+            </div>
+          </div>
+
           <!-- Các ô thống kê nhanh (JS điền) -->
           <div class="stat-row" id="stat-row"></div>
 

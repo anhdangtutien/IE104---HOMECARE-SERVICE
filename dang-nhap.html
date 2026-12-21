@@ -135,12 +135,12 @@
       <!-- novalidate: tắt kiểm tra mặc định của trình duyệt, để JS tự kiểm tra -->
       <form id="login-form" novalidate hidden>
 
-        <!-- Tên đăng nhập -->
+        <!-- Số điện thoại (theo Figma "Login – Tab Mật khẩu": cùng kiểu ô với cách đăng nhập OTP) -->
         <div class="form-group">
-          <label for="username" class="form-label">Số điện thoại / Tên đăng nhập</label>
+          <label for="username" class="form-label">Số điện thoại</label>
           <div class="input-box" id="username-box">
-            <i class="fa-regular fa-user"></i>
-            <input type="text" id="username" placeholder="Nhập số điện thoại hoặc tên đăng nhập">
+            <i class="fa-solid fa-phone"></i>
+            <input type="tel" id="username" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="Nhập số điện thoại (10 hoặc 11 số)">
           </div>
           <p class="error-text" id="username-error"></p>
         </div>
@@ -150,20 +150,14 @@
           <label for="password" class="form-label">Mật khẩu</label>
           <div class="input-box" id="password-box">
             <i class="fa-solid fa-lock"></i>
-            <input type="password" id="password" placeholder="Nhập mật khẩu">
+            <input type="password" id="password" autocomplete="current-password" placeholder="Nhập mật khẩu (tối thiểu 6 ký tự)">
             <!-- type="button": để nút này KHÔNG gửi form -->
-            <button type="button" class="toggle-password" id="toggle-password" title="Hiện / ẩn mật khẩu">
+            <button type="button" class="toggle-password" id="toggle-password" title="Hiện / ẩn mật khẩu" aria-label="Hiện / ẩn mật khẩu">
               <i class="fa-regular fa-eye-slash" id="eye-icon"></i>
             </button>
-            <a href="#" class="forgot-link coming-soon">Quên?</a>
           </div>
           <p class="error-text" id="password-error"></p>
         </div>
-
-        <p class="password-note">
-          <i class="fa-solid fa-circle-info"></i>
-          Đăng nhập bằng số điện thoại hoặc email cùng mật khẩu đã đăng ký.
-        </p>
 
         <button type="submit" class="btn btn-primary btn-block btn-login">Đăng nhập</button>
       </form>
@@ -195,6 +189,7 @@
 
   <!-- Tiện ích dùng chung: popup, nút lên đầu trang -->
   <script src="js/tien-ich.js"></script>
+  <script src="js/du-lieu.js"></script>
   <script src="js/api.js"></script>
   <script src="js/dang-nhap.js"></script>
 </body>

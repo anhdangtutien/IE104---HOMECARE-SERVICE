@@ -86,6 +86,28 @@ flowchart LR
     K -->|"?next=ho-so.html"| I
 ```
 
+### 2.2b. Tài khoản dùng thử (để demo)
+
+Mật khẩu chung: `password123`. Đăng nhập được bằng **mật khẩu** hoặc bằng **mã OTP** (mã hiện ngay trên màn hình).
+
+| Vai trò | Số điện thoại | Tài khoản |
+|---|---|---|
+| Khách hàng | `0912345678` | Nguyễn Văn A – có sẵn 3 lịch hẹn mẫu |
+| Bác sĩ | `0901234567` | ThS. Trần Ngọc T – có sẵn lịch hẹn mẫu của bệnh nhân |
+| Bác sĩ | `0901234568` → `0901234574` | BS. Trần Lê Trung D, BS. Phạm Thị E, BS. Nguyễn Tuấn Đ, BS. Lê Hoàng G, BS. Đỗ Thu H, ThS. Bùi Quang K, BS. Phan Ngọc L (theo thứ tự) |
+| Điều dưỡng | `0901234575` → `0901234578` | ĐD. Lê Thị M, ĐD. Võ Văn N, ĐD. Ngô Thị P, ĐD. Huỳnh Minh Q (theo thứ tự) |
+
+**Kịch bản demo 2 vai trò:** đăng nhập khách hàng `0912345678` → đặt lịch với ThS. Trần Ngọc T → đăng xuất →
+đăng nhập vai trò Bác sĩ bằng `0901234567` → lịch vừa đặt nằm ở tab *Chờ xác nhận* → bấm **Xác nhận** rồi **Đã khám xong** →
+đăng nhập lại khách hàng: lịch đã chuyển *Đã hoàn thành*, hồ sơ bác sĩ tăng 1 lượt khám.
+
+Quy tắc tài khoản bác sĩ:
+
+- Số điện thoại **chưa đăng ký hồ sơ bác sĩ** thì không đăng nhập được vai trò Bác sĩ (kể cả bằng OTP). Khách hàng thì đăng nhập OTP lần đầu là có tài khoản.
+- Bác sĩ tự đăng ký phải điền **Hồ sơ hành nghề** (nơi công tác, số năm kinh nghiệm, giá khám) thì mới hiện trong danh sách cho bệnh nhân đặt lịch. Bác sĩ mới chưa có điểm đánh giá: trang hồ sơ ghi "Chưa có đánh giá", không hiện sao hay nhận xét mẫu.
+- Mỗi bác sĩ chỉ thấy và xử lý lịch hẹn của **chính mình** (máy chủ lấy mã bác sĩ theo tài khoản đang đăng nhập).
+- Giá khám và lịch làm việc bác sĩ tự sửa được lưu trên máy chủ; máy chủ tính tiền và kiểm tra ngày giờ của lịch đặt theo đúng dữ liệu đó.
+
 ### 2.3. Hướng dẫn trải nghiệm nhanh
 
 1. Chạy `npm run dev`, mở http://localhost:3000. Gõ "nhi" hoặc "tim mach" vào ô tìm kiếm → danh sách gợi ý xổ xuống (gõ không dấu vẫn ra). Bấm **Xem tất cả** ở khối Bác sĩ tiêu biểu → danh sách trượt xuống.
@@ -150,7 +172,7 @@ flowchart LR
 | `homecare_appointments` | Bản sao lịch hẹn để hiển thị nhanh (lịch thật nằm trong database, `ho-so.js` tải lại mỗi lần mở trang) | `thanh-toan.js`, `ho-so.js` |
 | `homecare_doctor_profile` | Hồ sơ hành nghề, lịch làm việc bác sĩ tự sửa | `ho-so.js` |
 | `homecare_profile` | Thông tin cá nhân khách hàng (trang đặt lịch đọc để điền sẵn form) | `ho-so.js` |
-| `homecare_doctor_appointments` | Lịch hẹn hiển thị ở phía bác sĩ (xác nhận / từ chối / hoàn thành) | `ho-so.js` |
+| `homecare_sample_status` | Trạng thái đã đổi của các lịch hẹn mẫu (lịch mẫu tự tính ngày theo hôm nay, dùng chung cho khách hàng mẫu và bác sĩ) | `du-lieu.js`, `ho-so.js` |
 
 ---
 
@@ -176,12 +198,14 @@ flowchart LR
 
 | API | Chức năng |
 |---|---|
-| `POST /api/auth?action=send-otp` | Tạo mã OTP 6 số (hạn 5 phút, 60 giây mới gửi lại được). **Chế độ demo**: chưa gửi SMS thật, mã được trả về để hiện trên màn hình |
-| `POST /api/auth?action=verify-otp` | Kiểm tra mã (sai tối đa 5 lần), tạo tài khoản nếu là lần đầu, đặt cookie đăng nhập |
+| `POST /api/auth?action=send-otp` | Tạo mã OTP 6 số (hạn 5 phút, 60 giây mới gửi lại được). Vai trò Bác sĩ: số chưa đăng ký hồ sơ thì báo lỗi, không gửi mã. **Chế độ demo**: chưa gửi SMS thật, mã được trả về để hiện trên màn hình |
+| `POST /api/auth?action=verify-otp` | Kiểm tra mã (sai tối đa 5 lần), tạo tài khoản khách hàng nếu là lần đầu, đặt cookie đăng nhập |
+| `POST /api/auth?action=register` · `?action=login-password` | Đăng ký tài khoản · Đăng nhập bằng số điện thoại + mật khẩu |
+| `GET /api/auth?action=doctors` · `PATCH /api/auth` | Bác sĩ tự đăng ký + phần bác sĩ mẫu đã tự sửa (cho trang đặt khám) · Bác sĩ lưu hồ sơ hành nghề / lịch làm việc |
 | `POST /api/auth?action=change-password` | Đổi mật khẩu ở trang Cài đặt tài khoản (phải đăng nhập; tài khoản đã có mật khẩu thì phải nhập đúng mật khẩu hiện tại) |
 | `GET /api/auth` · `POST /api/auth?action=logout` | Người đang đăng nhập + cấu hình máy chủ · Đăng xuất |
-| `GET /api/bookings` | Lịch hẹn của tôi (bác sĩ: lịch bệnh nhân đặt với mình). `?code=` xem 1 lịch; `?doctorId=&slots=1` các khung giờ đã có người đặt |
-| `POST /api/bookings` | Tạo lịch hẹn – **bắt buộc đăng nhập** |
+| `GET /api/bookings` | Lịch hẹn của tôi (bác sĩ: lịch bệnh nhân đặt với **chính mình**). `?code=` xem 1 lịch; `?doctorId=&slots=1` các khung giờ đã có người đặt. Lịch chờ xác nhận đã quá ngày khám tự chuyển *Đã hủy* |
+| `POST /api/bookings` | Tạo lịch hẹn – **bắt buộc đăng nhập**; máy chủ tự tính tiền theo giá hiện tại của bác sĩ và từ chối ngày nghỉ / giờ ngoài ca làm |
 | `PATCH /api/bookings` | Hủy / xác nhận / hoàn thành lịch hẹn (kiểm tra quyền theo vai trò) |
 | `POST /api/payment` | Tạo link thanh toán VNPay cho 1 lịch hẹn |
 | `GET /api/vnpay-return`, `GET /api/vnpay-ipn` | VNPay báo kết quả; máy chủ kiểm tra chữ ký và số tiền rồi cập nhật lịch hẹn |
@@ -260,7 +284,7 @@ homecare/
 │   ├── payment.js             Tạo link thanh toán VNPay
 │   ├── vnpay-return.js        VNPay chuyển người dùng về
 │   ├── vnpay-ipn.js           VNPay gọi ngầm báo kết quả
-│   └── _lib/                  Code dùng chung (không phải API): http, db, auth, catalog, vnpay
+│   └── _lib/                  Code dùng chung (không phải API): http, db, auth, catalog, doctors, vnpay
 ├── database/schema.sql        Tạo bảng trên Supabase
 ├── dev-server.js              Chạy web + API trên máy (npm run dev)
 ├── package.json               Lệnh npm run dev (không có thư viện phụ thuộc)
