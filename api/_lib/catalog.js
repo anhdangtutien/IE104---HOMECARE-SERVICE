@@ -11,7 +11,7 @@
    ========================================================= */
 
 const DOCTORS = [
-  { id: 1, name: "ThS. Trần Ngọc C", type: "bac-si", price: 300000 },
+  { id: 1, name: "ThS. Trần Ngọc T", type: "bac-si", price: 300000 },
   { id: 2, name: "BS. Trần Lê Trung D", type: "bac-si", price: 350000 },
   { id: 3, name: "BS. Phạm Thị E", type: "bac-si", price: 280000 },
   { id: 4, name: "BS. Nguyễn Tuấn Đ", type: "bac-si", price: 300000 },
@@ -71,31 +71,53 @@ function getServices(doctor) {
       { id: "tiem-truyen", name: "Tiêm / truyền dịch theo đơn", price: doctor.price + 80000 }
     ];
   }
+  // 4 gói của bác sĩ (theo Figma, chép từ js/du-lieu.js). place = hình thức khám:
+  // "home" đến nhà (cần địa chỉ + phí di chuyển), "online" gọi video,
+  // "center" khám tại trung tâm, "remote" kê đơn từ xa
   return [
-    { id: "kham-tai-nha", name: "Khám bệnh tại nhà", price: doctor.price },
-    { id: "tai-kham", name: "Tái khám tại nhà", price: Math.round(doctor.price * 0.7 / 1000) * 1000 },
-    { id: "kham-xet-nghiem", name: "Khám + xét nghiệm máu cơ bản", price: doctor.price + 250000 },
-    { id: "tu-van-video", name: "Tư vấn qua video", price: 150000, online: true }
+    { id: "kham-tai-nha", name: "Khám bệnh tại nhà", price: doctor.price, place: "home" },
+    { id: "tu-van-online", name: "Tư vấn online", price: 150000, place: "online" },
+    { id: "kham-trung-tam", name: "Khám tại trung tâm HomeCare", price: 200000, place: "center" },
+    { id: "ke-thuoc", name: "Kê thuốc theo đơn", price: 100000, place: "remote" }
   ];
+}
+
+// Mô tả hình thức khám cho các gói KHÔNG đến nhà (hiện thay cho dòng địa chỉ)
+const PLACE_DETAILS = {
+  online: "Gọi video trực tuyến – link gửi qua SMS trước giờ hẹn",
+  center: "Khám tại trung tâm HomeCare – Khu phố 6, P. Linh Trung, TP. Thủ Đức",
+  remote: "Kê đơn từ xa – đơn thuốc điện tử gửi qua SMS trong ngày"
+};
+
+// Gói này bác sĩ có đến nhà không (gói của điều dưỡng không ghi place -> mặc định đến nhà)
+function isHomeService(service) {
+  return service.place === undefined || service.place === "home";
+}
+
+// Tiền mặt chỉ nhận khi gặp trực tiếp bác sĩ: tại nhà hoặc tại trung tâm
+function isCashAllowed(service) {
+  return isHomeService(service) || service.place === "center";
+}
+
+// Dòng "địa điểm" của một lịch hẹn không đến nhà, tra theo mã gói đã lưu.
+// Lịch cũ (gói "tu-van-video" trước đây) coi như gọi video
+function getPlaceDetail(serviceId) {
+  const places = { "tu-van-online": "online", "tu-van-video": "online", "kham-trung-tam": "center", "ke-thuoc": "remote" };
+  return PLACE_DETAILS[places[serviceId] || "online"];
 }
 
 function findService(doctor, serviceId) {
   if (!doctor) return null;
   const found = getServices(doctor).find(function (service) { return service.id === serviceId; });
-  if (found) return found;
-
-  // Fallback an toàn cho dịch vụ khám tại nhà
-  return {
-    id: serviceId || "kham-tai-nha",
-    name: "Khám bệnh tại nhà",
-    price: doctor.price || 300000
-  };
+  // Không tìm thấy (mã lạ, hoặc gói cũ đã ngừng nhận đặt) -> null để API báo "Gói dịch vụ không hợp lệ".
+  // Không tự đổi sang gói khác, vì giá và hình thức khám sẽ khác với gói người dùng đã chọn
+  return found || null;
 }
 
 // Giống hàm calculateMoney() trong js/thanh-toan.js
 function calculateMoney(service, promoCode, paymentMethod) {
   const servicePrice = service.price;
-  const travelFee = service.online === true ? 0 : TRAVEL_FEE;
+  const travelFee = isHomeService(service) ? TRAVEL_FEE : 0;
   let discount = 0;
   let appliedPromo = null;
 
@@ -127,5 +149,8 @@ module.exports = {
   RELATIONS,
   findDoctor,
   findService,
+  isHomeService,
+  isCashAllowed,
+  getPlaceDetail,
   calculateMoney
 };
