@@ -476,7 +476,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   padding: 10px;
   background-color: var(--white);
   border: 1px solid var(--border);
@@ -489,11 +489,21 @@
   background-color: #f9fafb;
 }
 
-/* Icon mạng xã hội là file SVG xuất từ Figma (images/icon-*.svg), cỡ 20 x 20 */
+/* Icon mạng xã hội là file SVG xuất từ Figma (images/icon-*.svg), cỡ 20 x 20.
+   margin âm: icon cao hơn dòng chữ 1 chút, không cho nó làm nút cao thêm */
 .social-btn img {
   width: 20px;
   height: 20px;
+  margin: -1px 0;
   flex-shrink: 0;
+}
+
+/* Theo Figma: 3 icon thẳng 1 hàng dọc, chữ bắt đầu cùng 1 vị trí.
+   Cách làm: mọi nhãn rộng bằng nhãn dài nhất ("Facebook" ~ 80px) và canh trái,
+   nên cụm icon + chữ của 3 nút rộng như nhau và được canh giữa giống hệt nhau */
+.social-btn span {
+  width: 80px;
+  text-align: left;
 }
 
 .register-text {
