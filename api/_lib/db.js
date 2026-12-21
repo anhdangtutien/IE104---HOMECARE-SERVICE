@@ -20,6 +20,7 @@
      { phone: "0901234567" }                     -> phone = '0901234567'
      { status: { neq: "da-huy" } }               -> status <> 'da-huy'
      { booking_date: { gte: "2026-11-28" } }     -> booking_date >= '2026-11-28'
+     { booking_date: { lt: "2026-11-28" } }      -> booking_date < '2026-11-28'
    ========================================================= */
 
 const fs = require("fs");
@@ -133,6 +134,7 @@ function matches(row, filters) {
     if (condition !== null && typeof condition === "object") {
       if ("neq" in condition && String(value) === String(condition.neq)) return false;
       if ("gte" in condition && !(String(value) >= String(condition.gte))) return false;
+      if ("lt" in condition && !(String(value) < String(condition.lt))) return false;
       if ("lte" in condition && !(String(value) <= String(condition.lte))) return false;
       if ("eq" in condition && String(value) !== String(condition.eq)) return false;
     } else if (String(value) !== String(condition)) {

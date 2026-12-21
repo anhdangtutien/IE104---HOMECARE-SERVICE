@@ -10,26 +10,37 @@
    và tự tính lại.
    ========================================================= */
 
+/* 12 bác sĩ / điều dưỡng mẫu (CHÉP TỪ js/du-lieu.js).
+   phone     : số điện thoại đăng nhập của tài khoản bác sĩ này (tài khoản dùng thử,
+               mật khẩu DEMO_PASSWORD). Nhờ vậy khách đặt lịch với bác sĩ nào thì đăng nhập
+               tài khoản của đúng bác sĩ đó sẽ thấy lịch vừa đặt.
+   workDays  : các thứ có làm việc (0 = Chủ nhật ... 6 = Thứ 7), startTime / endTime: ca làm.
+               Máy chủ dùng để từ chối lịch đặt vào ngày nghỉ hoặc ngoài giờ làm. */
 const DOCTORS = [
-  { id: 1, name: "ThS. Trần Ngọc T", type: "bac-si", price: 300000 },
-  { id: 2, name: "BS. Trần Lê Trung D", type: "bac-si", price: 350000 },
-  { id: 3, name: "BS. Phạm Thị E", type: "bac-si", price: 280000 },
-  { id: 4, name: "BS. Nguyễn Tuấn Đ", type: "bac-si", price: 300000 },
-  { id: 5, name: "BS. Lê Hoàng G", type: "bac-si", price: 400000 },
-  { id: 6, name: "BS. Đỗ Thu H", type: "bac-si", price: 250000 },
-  { id: 7, name: "ThS. Bùi Quang K", type: "bac-si", price: 380000 },
-  { id: 8, name: "BS. Phan Ngọc L", type: "bac-si", price: 320000 },
-  { id: 9, name: "ĐD. Lê Thị M", type: "dieu-duong", price: 200000 },
-  { id: 10, name: "ĐD. Võ Văn N", type: "dieu-duong", price: 220000 },
-  { id: 11, name: "ĐD. Ngô Thị P", type: "dieu-duong", price: 250000 },
-  { id: 12, name: "ĐD. Huỳnh Minh Q", type: "dieu-duong", price: 230000 }
+  { id: 1, name: "ThS. Trần Ngọc T", type: "bac-si", price: 300000, phone: "0901234567", workDays: [1, 3, 5], startTime: "08:00", endTime: "17:00" },
+  { id: 2, name: "BS. Trần Lê Trung D", type: "bac-si", price: 350000, phone: "0901234568", workDays: [2, 4, 6], startTime: "07:30", endTime: "18:30" },
+  { id: 3, name: "BS. Phạm Thị E", type: "bac-si", price: 280000, phone: "0901234569", workDays: [1, 2, 3, 4, 5, 6], startTime: "16:30", endTime: "20:30" },
+  { id: 4, name: "BS. Nguyễn Tuấn Đ", type: "bac-si", price: 300000, phone: "0901234570", workDays: [1, 2, 4, 6], startTime: "08:00", endTime: "17:30" },
+  { id: 5, name: "BS. Lê Hoàng G", type: "bac-si", price: 400000, phone: "0901234571", workDays: [2, 5], startTime: "08:00", endTime: "16:00" },
+  { id: 6, name: "BS. Đỗ Thu H", type: "bac-si", price: 250000, phone: "0901234572", workDays: [6, 0], startTime: "08:00", endTime: "12:00" },
+  { id: 7, name: "ThS. Bùi Quang K", type: "bac-si", price: 380000, phone: "0901234573", workDays: [1, 3], startTime: "13:30", endTime: "19:00" },
+  { id: 8, name: "BS. Phan Ngọc L", type: "bac-si", price: 320000, phone: "0901234574", workDays: [1, 2, 3, 4, 5], startTime: "08:00", endTime: "17:00" },
+  { id: 9, name: "ĐD. Lê Thị M", type: "dieu-duong", price: 200000, phone: "0901234575", workDays: [0, 1, 2, 3, 4, 5, 6], startTime: "07:00", endTime: "19:00" },
+  { id: 10, name: "ĐD. Võ Văn N", type: "dieu-duong", price: 220000, phone: "0901234576", workDays: [1, 2, 3, 4, 5, 6], startTime: "08:00", endTime: "18:00" },
+  { id: 11, name: "ĐD. Ngô Thị P", type: "dieu-duong", price: 250000, phone: "0901234577", workDays: [0, 1, 2, 3, 4, 5, 6], startTime: "06:30", endTime: "20:00" },
+  { id: 12, name: "ĐD. Huỳnh Minh Q", type: "dieu-duong", price: 230000, phone: "0901234578", workDays: [2, 4, 6], startTime: "14:00", endTime: "20:00" }
 ];
 
-const TRAVEL_FEE = 30000;
+// Mật khẩu chung của các tài khoản dùng thử (12 bác sĩ mẫu + khách hàng mẫu)
+const DEMO_PASSWORD = "password123";
 
-// Đồ án chưa có tài khoản bác sĩ riêng: mọi tài khoản bác sĩ đều xem như bác sĩ id = 1
-// (giống DEMO_DOCTOR_ID trong js/ho-so.js)
-const DEMO_DOCTOR_ID = 1;
+// Khách hàng dùng thử (giống DEMO_CUSTOMER_PHONE trong js/du-lieu.js)
+const DEMO_CUSTOMER = { phone: "0912345678", name: "Nguyễn Văn A" };
+
+// Lịch làm việc mặc định của bác sĩ mới đăng ký (chưa tự chỉnh ở trang hồ sơ)
+const DEFAULT_SCHEDULE = { workDays: [1, 2, 3, 4, 5, 6], startTime: "08:00", endTime: "17:00" };
+
+const TRAVEL_FEE = 30000;
 
 const PAYMENT_NAMES = {
   cash: "Tiền mặt khi khám xong",
@@ -40,25 +51,33 @@ const PAYMENT_NAMES = {
 
 const RELATIONS = ["Bản thân", "Bố / mẹ", "Con", "Vợ / chồng", "Người thân khác"];
 
-function findDoctor(id, fallbackInfo) {
+// Bác sĩ mẫu theo mã (1..12). Bác sĩ tự đăng ký nằm trong bảng users -> xem api/_lib/doctors.js
+function findDoctor(id) {
   const numId = Number(id);
   const found = DOCTORS.find(function (doctor) { return doctor.id === numId; });
-  if (found) return found;
+  return found || null;
+}
 
-  // Hỗ trợ bác sĩ mới đăng ký (ID >= 100 hoặc có thông tin gửi kèm)
-  if (numId >= 100 || (fallbackInfo && (fallbackInfo.doctorName || fallbackInfo.name))) {
-    const name = (fallbackInfo && (fallbackInfo.doctorName || fallbackInfo.name)) || ("BS. Bác sĩ #" + numId);
-    const type = (fallbackInfo && (fallbackInfo.doctorType || fallbackInfo.type)) || "bac-si";
-    const price = Number(fallbackInfo && (fallbackInfo.doctorPrice || fallbackInfo.price)) || (type === "dieu-duong" ? 200000 : 300000);
-    return {
-      id: numId,
-      name: name,
-      type: type,
-      price: price >= 100000 ? price : 300000
-    };
+// Bác sĩ mẫu theo số điện thoại đăng nhập
+function findDoctorByPhone(phone) {
+  const found = DOCTORS.find(function (doctor) { return doctor.phone === String(phone || ""); });
+  return found || null;
+}
+
+// "08:30" -> 510 (phút tính từ 0 giờ)
+function toMinutes(timeText) {
+  const parts = String(timeText || "").split(":");
+  return Number(parts[0]) * 60 + Number(parts[1]);
+}
+
+// Các khung giờ nhận khám, mỗi khung 1 tiếng (giống getTimeSlots() trong js/du-lieu.js)
+function getTimeSlots(doctor) {
+  const slots = [];
+  const end = toMinutes(doctor.endTime);
+  for (let time = toMinutes(doctor.startTime); time + 60 <= end; time += 60) {
+    slots.push(String(Math.floor(time / 60)).padStart(2, "0") + ":" + String(time % 60).padStart(2, "0"));
   }
-
-  return null;
+  return slots;
 }
 
 // Giống hàm getServices() trong js/du-lieu.js
@@ -143,11 +162,16 @@ function calculateMoney(service, promoCode, paymentMethod) {
 }
 
 module.exports = {
+  DOCTORS,
+  DEMO_PASSWORD,
+  DEMO_CUSTOMER,
+  DEFAULT_SCHEDULE,
   TRAVEL_FEE,
-  DEMO_DOCTOR_ID,
   PAYMENT_NAMES,
   RELATIONS,
   findDoctor,
+  findDoctorByPhone,
+  getTimeSlots,
   findService,
   isHomeService,
   isCashAllowed,
