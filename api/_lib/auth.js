@@ -132,9 +132,43 @@ function hashOtp(phone, code) {
   return crypto.createHmac("sha256", SECRET).update(phone + ":" + code).digest("hex");
 }
 
-// Băm mật khẩu tài khoản kèm khóa bí mật SECRET
+/* ---------- BĂM MẬT KHẨU ----------
+   Không bao giờ lưu mật khẩu gốc. Mật khẩu được băm bằng scrypt (thuật toán băm CHẬM có sẵn trong Node,
+   làm ra riêng cho mật khẩu) kèm một chuỗi "muối" ngẫu nhiên của riêng từng tài khoản:
+   - chậm  -> kẻ lấy được database cũng không dò thử hàng tỉ mật khẩu mỗi giây được
+   - muối  -> 2 tài khoản đặt cùng mật khẩu vẫn có 2 bản băm khác nhau
+   Lưu trong cột password_hash dạng:  scrypt$<muối>$<bản băm>                                  */
 function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(String(password || ""), salt, 32).toString("hex");
+  return "scrypt$" + salt + "$" + hash;
+}
+
+// Cách băm của bản cũ (HMAC-SHA256, không có muối). Chỉ còn dùng để nhận ra tài khoản tạo từ bản cũ
+function hashPasswordLegacy(password) {
   return crypto.createHmac("sha256", SECRET).update("hc_pwd:" + String(password || "")).digest("hex");
+}
+
+// Bản băm đang lưu có phải kiểu cũ không (đăng nhập đúng thì băm lại theo kiểu mới)
+function isLegacyHash(stored) {
+  return String(stored || "").startsWith("scrypt$") === false;
+}
+
+// Mật khẩu người dùng gõ có khớp bản băm đang lưu không (nhận cả kiểu mới lẫn kiểu cũ)
+function verifyPassword(password, stored) {
+  const text = String(stored || "");
+  if (text === "") {
+    return false;
+  }
+  if (isLegacyHash(text)) {
+    return safeEqual(text, hashPasswordLegacy(password));
+  }
+  const parts = text.split("$");                 // ["scrypt", muối, bản băm]
+  if (parts.length !== 3) {
+    return false;
+  }
+  const hash = crypto.scryptSync(String(password || ""), parts[1], 32).toString("hex");
+  return safeEqual(hash, parts[2]);
 }
 
 module.exports = {
@@ -149,5 +183,8 @@ module.exports = {
   requireUser,
   createOtpCode,
   hashOtp,
-  hashPassword
+  hashPassword,
+  hashPasswordLegacy,
+  isLegacyHash,
+  verifyPassword
 };
