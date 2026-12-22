@@ -135,12 +135,13 @@
       <!-- novalidate: tắt kiểm tra mặc định của trình duyệt, để JS tự kiểm tra -->
       <form id="login-form" novalidate hidden>
 
-        <!-- Số điện thoại (theo Figma "Login – Tab Mật khẩu": cùng kiểu ô với cách đăng nhập OTP) -->
+        <!-- Số điện thoại (theo Figma "Login – Tab Mật khẩu": cùng kiểu ô với cách đăng nhập OTP).
+             Vai trò Bác sĩ: ô này nhận thêm tên đăng nhập (VD: tranngoct) -> js/dang-nhap.js đổi nhãn + gợi ý -->
         <div class="form-group">
-          <label for="username" class="form-label">Số điện thoại</label>
+          <label for="username" class="form-label" id="username-label">Số điện thoại</label>
           <div class="input-box" id="username-box">
-            <i class="fa-solid fa-phone"></i>
-            <input type="tel" id="username" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="Nhập số điện thoại (10 hoặc 11 số)">
+            <i class="fa-solid fa-phone" id="username-icon"></i>
+            <input type="text" id="username" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Nhập số điện thoại (10 hoặc 11 số)">
           </div>
           <p class="error-text" id="username-error"></p>
         </div>

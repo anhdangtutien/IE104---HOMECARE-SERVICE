@@ -88,17 +88,31 @@ flowchart LR
 
 ### 2.2b. Tài khoản dùng thử (để demo)
 
-Mật khẩu chung: `password123`. Đăng nhập được bằng **mật khẩu** hoặc bằng **mã OTP** (mã hiện ngay trên màn hình).
+Đăng nhập được bằng **mật khẩu** hoặc bằng **số điện thoại + mã OTP** (mã hiện ngay trên màn hình).
+Bác sĩ đăng nhập bằng **tên đăng nhập** (họ tên viết liền không dấu) hoặc số điện thoại, cùng một mật khẩu
+(chữ cái đầu của họ tên + `123`). Gõ tên đăng nhập thì không cần chọn vai trò Bác sĩ trước.
 
-| Vai trò | Số điện thoại | Tài khoản |
-|---|---|---|
-| Khách hàng | `0912345678` | Nguyễn Văn A – có sẵn 3 lịch hẹn mẫu |
-| Bác sĩ | `0901234567` | ThS. Trần Ngọc T – có sẵn lịch hẹn mẫu của bệnh nhân |
-| Bác sĩ | `0901234568` → `0901234574` | BS. Trần Lê Trung D, BS. Phạm Thị E, BS. Nguyễn Tuấn Đ, BS. Lê Hoàng G, BS. Đỗ Thu H, ThS. Bùi Quang K, BS. Phan Ngọc L (theo thứ tự) |
-| Điều dưỡng | `0901234575` → `0901234578` | ĐD. Lê Thị M, ĐD. Võ Văn N, ĐD. Ngô Thị P, ĐD. Huỳnh Minh Q (theo thứ tự) |
+| Vai trò | Tài khoản | Tên đăng nhập | Mật khẩu | Số điện thoại |
+|---|---|---|---|---|
+| Khách hàng | Nguyễn Văn A – có sẵn 3 lịch hẹn mẫu | (dùng số điện thoại) | `password123` | `0912345678` |
+| Bác sĩ | ThS. Trần Ngọc T – có sẵn lịch hẹn mẫu của bệnh nhân | `tranngoct` | `tnt123` | `0901234567` |
+| Bác sĩ | BS. Trần Lê Trung D | `tranletrungd` | `tltd123` | `0901234568` |
+| Bác sĩ | BS. Phạm Thị E | `phamthie` | `pte123` | `0901234569` |
+| Bác sĩ | BS. Nguyễn Tuấn Đ | `nguyentuand` | `ntd123` | `0901234570` |
+| Bác sĩ | BS. Lê Hoàng G | `lehoangg` | `lhg123` | `0901234571` |
+| Bác sĩ | BS. Đỗ Thu H | `dothuh` | `dth123` | `0901234572` |
+| Bác sĩ | ThS. Bùi Quang K | `buiquangk` | `bqk123` | `0901234573` |
+| Bác sĩ | BS. Phan Ngọc L | `phanngocl` | `pnl123` | `0901234574` |
+| Điều dưỡng | ĐD. Lê Thị M | `lethim` | `ltm123` | `0901234575` |
+| Điều dưỡng | ĐD. Võ Văn N | `vovann` | `vvn123` | `0901234576` |
+| Điều dưỡng | ĐD. Ngô Thị P | `ngothip` | `ntp123` | `0901234577` |
+| Điều dưỡng | ĐD. Huỳnh Minh Q | `huynhminhq` | `hmq123` | `0901234578` |
+
+Khách hàng nào đặt lịch cũng được (không bắt buộc dùng khách hàng mẫu): lịch lưu theo **bác sĩ được chọn**,
+bác sĩ đó đăng nhập là thấy. Tên hiện trên thẻ lịch của bác sĩ là ô *Họ tên người được khám* ở trang đặt lịch.
 
 **Kịch bản demo 2 vai trò:** đăng nhập khách hàng `0912345678` → đặt lịch với ThS. Trần Ngọc T → đăng xuất →
-đăng nhập vai trò Bác sĩ bằng `0901234567` → lịch vừa đặt nằm ở tab *Chờ xác nhận* → bấm **Xác nhận** rồi **Đã khám xong** →
+đăng nhập bằng `tranngoct` / `tnt123` → lịch vừa đặt nằm ở tab *Chờ xác nhận* → bấm **Xác nhận** rồi **Đã khám xong** →
 đăng nhập lại khách hàng: lịch đã chuyển *Đã hoàn thành*, hồ sơ bác sĩ tăng 1 lượt khám.
 
 Quy tắc tài khoản bác sĩ:
@@ -229,6 +243,9 @@ Ràng buộc `UNIQUE (doctor_id, booking_date, booking_time)` (trừ lịch đã
    - `VNP_TMN_CODE`, `VNP_HASH_SECRET` (nếu dùng VNPay)
    - `SESSION_SECRET` (không bắt buộc), `OTP_DEMO=true`
 4. **Redeploy**. Vercel tự nhận thư mục `api/` thành các API, không cần cấu hình thêm.
+   File `vercel.json` đặt vùng chạy API là `sin1` (Singapore) cho gần người dùng Việt Nam. Nên tạo project
+   Supabase ở vùng **Southeast Asia (Singapore)**; nếu database ở vùng khác thì đổi `regions` sang vùng gần database nhất
+   (API và database càng xa nhau, mỗi lần bấm nút càng phải chờ lâu).
 
 ### 4.5. VNPay sandbox
 
