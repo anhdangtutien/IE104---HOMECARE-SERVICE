@@ -397,7 +397,9 @@ accountMenu.addEventListener("click", function (event) {
 
 
 /* ---------- 6. Ô THỐNG KÊ ---------- */
-function statCard(icon, value, label) {
+/* 1 ô thống kê. filter (không bắt buộc) = tab lọc của danh sách lịch hẹn ứng với ô này:
+   có filter thì ô là 1 link, bấm vào sẽ mở khung lịch hẹn và chọn sẵn tab đó (xem sự kiện click bên dưới). */
+function statCard(icon, value, label, filter) {
   // Số dài thì chữ nhỏ lại cho vừa ô: "1.250.000đ" (9–10 ký tự), "12.500.000đ" (từ 11 ký tự)
   const length = String(value).length;
   let valueClass = "";
@@ -406,12 +408,50 @@ function statCard(icon, value, label) {
   } else if (length >= 9) {
     valueClass = ' class="stat-value-long"';
   }
-  return `
-    <div class="stat-card">
+  const inside = `
       <span class="stat-icon"><i class="${icon}"></i></span>
-      <div><strong${valueClass}>${value}</strong><small>${label}</small></div>
+      <div><strong${valueClass}>${value}</strong><small>${label}</small></div>`;
+
+  if (filter === undefined) {
+    return `
+    <div class="stat-card">${inside}
     </div>`;
+  }
+  // Dùng thẻ <a> để bấm được bằng cả chuột lẫn bàn phím (Tab + Enter)
+  const panelId = ACCOUNT_MENUS[viewerRole][0].panel;        // lich-hen (khách hàng) / lich-kham (bác sĩ)
+  return `
+    <a href="ho-so.html#${panelId}" class="stat-card stat-card-link" data-filter="${filter}" title="Xem danh sách: ${label}">${inside}
+    </a>`;
 }
+
+/* Bấm ô thống kê có link (Lịch sắp tới, Đã hoàn thành, Chờ xác nhận) -> mở khung lịch hẹn
+   và chọn đúng tab lọc tương ứng, để con số trên ô khớp với danh sách hiện ra bên dưới. */
+document.getElementById("stat-row").addEventListener("click", function (event) {
+  const card = event.target.closest(".stat-card-link");
+  if (card === null) {
+    return;
+  }
+  event.preventDefault();           // tự mở khung, không để trình duyệt nhảy theo link
+
+  const panelId = ACCOUNT_MENUS[viewerRole][0].panel;
+  const wasOtherPanel = currentPanelId !== panelId;
+  openPanel(panelId);
+
+  // Bấm hộ tab lọc -> dùng lại đúng phần xử lý của tab (tô sáng tab + vẽ lại danh sách)
+  const filtersId = isDoctor ? "doctor-filters" : "customer-filters";
+  const tab = document.querySelector("#" + filtersId + ' [data-filter="' + card.dataset.filter + '"]');
+  if (tab !== null) {
+    tab.click();
+  }
+
+  // Điện thoại (bố cục 1 cột): khung lịch hẹn nằm bên dưới -> cuộn tới đó. Màn hình lớn: giữ nguyên vị trí
+  if (window.matchMedia("(max-width: 992px)").matches) {
+    document.getElementById(panelId).scrollIntoView({ block: "start" });
+  }
+  if (wasOtherPanel) {
+    loadServerAppointments();       // vừa chuyển khung -> lấy lịch hẹn mới nhất (chạy ngầm)
+  }
+});
 
 // Đếm số lịch hẹn thỏa điều kiện / cộng tổng tiền
 function countBy(list, check) {
@@ -443,15 +483,15 @@ function renderStats() {
     });
     const totalVisits = baseVisits + newlyCompleted;
     html =
-      statCard("fa-regular fa-hourglass-half", countBy(list, function (a) { return a.status === "cho-xac-nhan"; }), "Chờ xác nhận") +
-      statCard("fa-regular fa-calendar-check", countBy(list, function (a) { return a.status === "sap-toi"; }), "Lịch sắp tới") +
+      statCard("fa-regular fa-hourglass-half", countBy(list, function (a) { return a.status === "cho-xac-nhan"; }), "Chờ xác nhận", "cho-xac-nhan") +
+      statCard("fa-regular fa-calendar-check", countBy(list, function (a) { return a.status === "sap-toi"; }), "Lịch sắp tới", "sap-toi") +
       statCard("fa-solid fa-user-check", totalVisits, "Lượt khám") +
       statCard("fa-solid fa-sack-dollar", formatMoney(sumCompleted(list)), "Thu nhập đã hoàn thành");
   } else {
     const list = getAppointments();
     html =
-      statCard("fa-regular fa-calendar", countBy(list, function (a) { return isUpcoming(a.status); }), "Lịch sắp tới") +
-      statCard("fa-regular fa-circle-check", countBy(list, function (a) { return a.status === "hoan-thanh"; }), "Đã hoàn thành") +
+      statCard("fa-regular fa-calendar", countBy(list, function (a) { return isUpcoming(a.status); }), "Lịch sắp tới", "sap-toi") +
+      statCard("fa-regular fa-circle-check", countBy(list, function (a) { return a.status === "hoan-thanh"; }), "Đã hoàn thành", "hoan-thanh") +
       statCard("fa-solid fa-wallet", formatMoney(sumCompleted(list)), "Tổng chi tiêu");
   }
 
