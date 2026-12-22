@@ -276,10 +276,10 @@
   overflow-x: auto;
 }
 
-/* 7 cột = 7 ngày */
+/* 8 cột = cột Hôm nay + 7 ngày tới */
 .schedule-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(92px, 1fr));
+  grid-template-columns: repeat(8, minmax(80px, 1fr));
   gap: 10px;
 }
 
@@ -301,6 +301,13 @@
 .schedule-day-head strong {
   display: block;
   font-size: 14px;
+}
+
+/* Cột HÔM NAY: tô đậm ô ngày để biết hôm nay là ngày nào (js/chi-tiet-bac-si.js thêm class "today") */
+.schedule-day.today .schedule-day-head {
+  background-color: var(--primary-dark);
+  font-weight: 700;
+  color: var(--white);
 }
 
 .slot {

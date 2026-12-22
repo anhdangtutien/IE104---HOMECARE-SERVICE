@@ -100,13 +100,15 @@
 
 
 /* =============== 4. CHỌN NGÀY + GIỜ =============== */
+/* 8 ô = ô Hôm nay + 7 ngày tới */
 .date-options {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 10px;
 }
 
-.date-option {
+.date-option,
+.date-today {
   padding: 10px 4px;
   border: 2px solid var(--border);
   border-radius: var(--radius);
@@ -117,10 +119,25 @@
   transition: border-color 0.2s;
 }
 
-.date-option strong {
+.date-option strong,
+.date-today strong {
   display: block;
   font-size: 18px;
   color: var(--text);
+}
+
+/* Ô HÔM NAY: tô đậm để biết hôm nay là ngày nào. Chỉ để xem, không chọn được
+   vì lịch khám phải đặt trước ít nhất 1 ngày (js/dat-lich.js hiện dòng nhắc khi bấm vào) */
+.date-today {
+  border-color: var(--primary-dark);
+  background-color: var(--primary-dark);
+  font-weight: 700;
+  color: var(--white);
+  cursor: default;
+}
+
+.date-today strong {
+  color: var(--white);
 }
 
 .date-option:hover:not(:disabled) {
@@ -278,16 +295,40 @@
   }
 }
 
+/* Màn hình 993px - 1199px: form chia 2 cột nên dải ngày hẹp lại -> thu nhỏ chữ và khoảng cách
+   cho vừa 8 ô trên một hàng (hẹp quá nữa thì vuốt ngang) */
+@media (min-width: 993px) and (max-width: 1199px) {
+  .date-options {
+    grid-template-columns: repeat(8, minmax(62px, 1fr));
+    gap: 6px;
+    overflow-x: auto;
+    /* Vùng cuộn cắt mất viền focus (khi dùng phím Tab) của các ô -> nới vùng cuộn ra 4px mỗi phía,
+       margin âm kéo lại nên các ô vẫn nằm đúng vị trí cũ */
+    margin: -4px;
+    padding: 4px;
+  }
+
+  .date-option,
+  .date-today {
+    padding: 10px 1px;
+    font-size: 12px;
+  }
+}
+
+/* Dưới 768px không đủ chỗ cho 8 ô -> mỗi ô rộng 76px, vuốt ngang để xem các ngày phía sau */
+@media (max-width: 767px) {
+  .date-options {
+    grid-template-columns: repeat(8, 76px);
+    overflow-x: auto;
+    /* Nới vùng cuộn 4px mỗi phía để không cắt viền focus; phía dưới giữ 4px trống như trước */
+    margin: -4px -4px 0;
+    padding: 4px;
+  }
+}
+
 @media (max-width: 576px) {
   .service-options {
     grid-template-columns: 1fr;
-  }
-
-  
-  .date-options {
-    grid-template-columns: repeat(7, 76px);
-    overflow-x: auto;
-    padding-bottom: 4px;
   }
 
   .doctor-mini {
