@@ -11,28 +11,34 @@
    ========================================================= */
 
 /* 12 bác sĩ / điều dưỡng mẫu (CHÉP TỪ js/du-lieu.js).
-   phone     : số điện thoại đăng nhập của tài khoản bác sĩ này (tài khoản dùng thử,
-               mật khẩu DEMO_PASSWORD). Nhờ vậy khách đặt lịch với bác sĩ nào thì đăng nhập
-               tài khoản của đúng bác sĩ đó sẽ thấy lịch vừa đặt.
+   phone     : số điện thoại của tài khoản bác sĩ này (tài khoản dùng thử). Nhờ vậy khách đặt lịch
+               với bác sĩ nào thì đăng nhập tài khoản của đúng bác sĩ đó sẽ thấy lịch vừa đặt.
+   username  : tên đăng nhập = họ tên viết liền không dấu (Trần Ngọc T -> tranngoct)
+   password  : mật khẩu ban đầu = chữ cái đầu của họ tên + 123 (Trần Ngọc T -> tnt123).
+               Bác sĩ đăng nhập bằng tên đăng nhập HOẶC số điện thoại, cùng 1 mật khẩu.
    workDays  : các thứ có làm việc (0 = Chủ nhật ... 6 = Thứ 7), startTime / endTime: ca làm.
                Máy chủ dùng để từ chối lịch đặt vào ngày nghỉ hoặc ngoài giờ làm. */
 const DOCTORS = [
-  { id: 1, name: "ThS. Trần Ngọc T", type: "bac-si", price: 300000, phone: "0901234567", workDays: [1, 3, 5], startTime: "08:00", endTime: "17:00" },
-  { id: 2, name: "BS. Trần Lê Trung D", type: "bac-si", price: 350000, phone: "0901234568", workDays: [2, 4, 6], startTime: "07:30", endTime: "18:30" },
-  { id: 3, name: "BS. Phạm Thị E", type: "bac-si", price: 280000, phone: "0901234569", workDays: [1, 2, 3, 4, 5, 6], startTime: "16:30", endTime: "20:30" },
-  { id: 4, name: "BS. Nguyễn Tuấn Đ", type: "bac-si", price: 300000, phone: "0901234570", workDays: [1, 2, 4, 6], startTime: "08:00", endTime: "17:30" },
-  { id: 5, name: "BS. Lê Hoàng G", type: "bac-si", price: 400000, phone: "0901234571", workDays: [2, 5], startTime: "08:00", endTime: "16:00" },
-  { id: 6, name: "BS. Đỗ Thu H", type: "bac-si", price: 250000, phone: "0901234572", workDays: [6, 0], startTime: "08:00", endTime: "12:00" },
-  { id: 7, name: "ThS. Bùi Quang K", type: "bac-si", price: 380000, phone: "0901234573", workDays: [1, 3], startTime: "13:30", endTime: "19:00" },
-  { id: 8, name: "BS. Phan Ngọc L", type: "bac-si", price: 320000, phone: "0901234574", workDays: [1, 2, 3, 4, 5], startTime: "08:00", endTime: "17:00" },
-  { id: 9, name: "ĐD. Lê Thị M", type: "dieu-duong", price: 200000, phone: "0901234575", workDays: [0, 1, 2, 3, 4, 5, 6], startTime: "07:00", endTime: "19:00" },
-  { id: 10, name: "ĐD. Võ Văn N", type: "dieu-duong", price: 220000, phone: "0901234576", workDays: [1, 2, 3, 4, 5, 6], startTime: "08:00", endTime: "18:00" },
-  { id: 11, name: "ĐD. Ngô Thị P", type: "dieu-duong", price: 250000, phone: "0901234577", workDays: [0, 1, 2, 3, 4, 5, 6], startTime: "06:30", endTime: "20:00" },
-  { id: 12, name: "ĐD. Huỳnh Minh Q", type: "dieu-duong", price: 230000, phone: "0901234578", workDays: [2, 4, 6], startTime: "14:00", endTime: "20:00" }
+  { id: 1, name: "ThS. Trần Ngọc T", type: "bac-si", price: 300000, phone: "0901234567", username: "tranngoct", password: "tnt123", workDays: [1, 3, 5], startTime: "08:00", endTime: "17:00" },
+  { id: 2, name: "BS. Trần Lê Trung D", type: "bac-si", price: 350000, phone: "0901234568", username: "tranletrungd", password: "tltd123", workDays: [2, 4, 6], startTime: "07:30", endTime: "18:30" },
+  { id: 3, name: "BS. Phạm Thị E", type: "bac-si", price: 280000, phone: "0901234569", username: "phamthie", password: "pte123", workDays: [1, 2, 3, 4, 5, 6], startTime: "16:30", endTime: "20:30" },
+  { id: 4, name: "BS. Nguyễn Tuấn Đ", type: "bac-si", price: 300000, phone: "0901234570", username: "nguyentuand", password: "ntd123", workDays: [1, 2, 4, 6], startTime: "08:00", endTime: "17:30" },
+  { id: 5, name: "BS. Lê Hoàng G", type: "bac-si", price: 400000, phone: "0901234571", username: "lehoangg", password: "lhg123", workDays: [2, 5], startTime: "08:00", endTime: "16:00" },
+  { id: 6, name: "BS. Đỗ Thu H", type: "bac-si", price: 250000, phone: "0901234572", username: "dothuh", password: "dth123", workDays: [6, 0], startTime: "08:00", endTime: "12:00" },
+  { id: 7, name: "ThS. Bùi Quang K", type: "bac-si", price: 380000, phone: "0901234573", username: "buiquangk", password: "bqk123", workDays: [1, 3], startTime: "13:30", endTime: "19:00" },
+  { id: 8, name: "BS. Phan Ngọc L", type: "bac-si", price: 320000, phone: "0901234574", username: "phanngocl", password: "pnl123", workDays: [1, 2, 3, 4, 5], startTime: "08:00", endTime: "17:00" },
+  { id: 9, name: "ĐD. Lê Thị M", type: "dieu-duong", price: 200000, phone: "0901234575", username: "lethim", password: "ltm123", workDays: [0, 1, 2, 3, 4, 5, 6], startTime: "07:00", endTime: "19:00" },
+  { id: 10, name: "ĐD. Võ Văn N", type: "dieu-duong", price: 220000, phone: "0901234576", username: "vovann", password: "vvn123", workDays: [1, 2, 3, 4, 5, 6], startTime: "08:00", endTime: "18:00" },
+  { id: 11, name: "ĐD. Ngô Thị P", type: "dieu-duong", price: 250000, phone: "0901234577", username: "ngothip", password: "ntp123", workDays: [0, 1, 2, 3, 4, 5, 6], startTime: "06:30", endTime: "20:00" },
+  { id: 12, name: "ĐD. Huỳnh Minh Q", type: "dieu-duong", price: 230000, phone: "0901234578", username: "huynhminhq", password: "hmq123", workDays: [2, 4, 6], startTime: "14:00", endTime: "20:00" }
 ];
 
-// Mật khẩu chung của các tài khoản dùng thử (12 bác sĩ mẫu + khách hàng mẫu)
+// Mật khẩu của khách hàng dùng thử. (Bản trước dùng chung mật khẩu này cho cả 12 bác sĩ mẫu,
+// nay mỗi bác sĩ có mật khẩu riêng ở cột password bên trên.)
 const DEMO_PASSWORD = "password123";
+
+// Cách gõ khác của tên đăng nhập vẫn được chấp nhận (gõ thừa chữ "g": trangngoct)
+const USERNAME_ALIASES = { trangngoct: "tranngoct" };
 
 // Khách hàng dùng thử (giống DEMO_CUSTOMER_PHONE trong js/du-lieu.js)
 const DEMO_CUSTOMER = { phone: "0912345678", name: "Nguyễn Văn A" };
@@ -62,6 +68,26 @@ function findDoctor(id) {
 function findDoctorByPhone(phone) {
   const found = DOCTORS.find(function (doctor) { return doctor.phone === String(phone || ""); });
   return found || null;
+}
+
+// Bác sĩ mẫu theo tên đăng nhập (không phân biệt hoa thường, bỏ khoảng trắng thừa)
+function findDoctorByUsername(username) {
+  let name = String(username || "").trim().toLowerCase();
+  if (USERNAME_ALIASES[name] !== undefined) {
+    name = USERNAME_ALIASES[name];
+  }
+  const found = DOCTORS.find(function (doctor) { return doctor.username === name; });
+  return found || null;
+}
+
+// Mật khẩu ban đầu của tài khoản dùng thử (bác sĩ mẫu: mật khẩu riêng; khách hàng mẫu: DEMO_PASSWORD).
+// Không phải tài khoản dùng thử -> null
+function getDemoPassword(phone, role) {
+  if (role === "bac-si") {
+    const sample = findDoctorByPhone(phone);
+    return sample !== null ? sample.password : null;
+  }
+  return String(phone || "") === DEMO_CUSTOMER.phone ? DEMO_PASSWORD : null;
 }
 
 // "08:30" -> 510 (phút tính từ 0 giờ)
@@ -171,6 +197,8 @@ module.exports = {
   RELATIONS,
   findDoctor,
   findDoctorByPhone,
+  findDoctorByUsername,
+  getDemoPassword,
   getTimeSlots,
   findService,
   isHomeService,

@@ -133,8 +133,13 @@ async function countCompleted() {
    - Bác sĩ mẫu: trình duyệt đã có sẵn dữ liệu gốc (js/du-lieu.js) nên chỉ gửi phần bác sĩ đã tự sửa
      và extraVisits = số lượt khám xong mới phát sinh (cộng thêm vào số lượt khám gốc). */
 async function listPublicDoctors() {
-  const rows = await db.select("users", { role: "bac-si" }, { order: "created_at.asc", limit: 200 });
-  const counts = await countCompleted();
+  // 2 câu truy vấn không phụ thuộc nhau -> chạy song song cho nhanh (Promise.all chờ cả 2 xong)
+  const results = await Promise.all([
+    db.select("users", { role: "bac-si" }, { order: "created_at.asc", limit: 200 }),
+    countCompleted()
+  ]);
+  const rows = results[0];
+  const counts = results[1];
   const list = [];
 
   for (const sample of catalog.DOCTORS) {
