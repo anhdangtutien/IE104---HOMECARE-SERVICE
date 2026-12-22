@@ -403,18 +403,40 @@ body.popup-open {
 }
 
 
-/* =============== 5. NÚT LÊN ĐẦU TRANG ===============
-   Theo Figma: nút tròn 48px ở góc phải, CUỐI trang (không trôi theo màn hình).
-   body cần position: relative để nút bám theo đáy trang.                       */
-body {
-  position: relative;
+/* =============== 4b. NÚT ĐANG XỬ LÝ ===============
+   js/tien-ich.js (setButtonBusy) thêm class is-busy trong lúc chờ máy chủ:
+   nút mờ nhẹ + vòng xoay nhỏ sau chữ, cho người dùng thấy ngay là trang đã nhận lệnh. */
+.btn.is-busy {
+  opacity: 0.75;
+  cursor: progress;
 }
 
+.btn.is-busy::after {
+  content: "";
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.6s linear infinite;
+}
+
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* =============== 5. NÚT LÊN ĐẦU TRANG ===============
+   Nút tròn 48px (theo Figma) nằm CỐ ĐỊNH ở góc dưới bên phải màn hình: vừa cuộn xuống là thấy
+   (js/tien-ich.js bỏ thuộc tính hidden), cuộn tới cuối trang thì nằm đúng chỗ như bản thiết kế. */
 .scroll-top {
-  position: absolute;
+  position: fixed;
   right: 24px;
   bottom: 24px;
-  z-index: 5;
+  z-index: 90;              /* dưới header dính (100) và popup (1000) */
   display: flex;
   align-items: center;
   justify-content: center;

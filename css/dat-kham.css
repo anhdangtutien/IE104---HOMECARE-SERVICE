@@ -499,6 +499,7 @@
   justify-content: center;
   gap: 8px;
   margin-top: 32px;
+  margin-bottom: 14px;         /* theo Figma: hàng phân trang cách chân trang 78px (14 + 64 của khung trang) */
 }
 
 .page-button {

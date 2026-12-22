@@ -328,6 +328,7 @@
 /* Footer của bác sĩ chỉ có 3 cột: thương hiệu, Khu làm việc, Liên hệ (theo Figma) */
 .site-footer-doctor .footer-top {
   grid-template-columns: repeat(3, 1fr);
+  gap: 0;                      /* theo Figma: 3 cột liền nhau, mỗi cột 1/3 bề ngang */
 }
 
 .footer-logo {

@@ -76,6 +76,8 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* line-height ghi rõ 19px: mục "Hồ sơ của tôi" là thẻ <a> (thừa hưởng line-height của body),
+   các mục khác là <button> -> không ghi thì thẻ <a> cao hơn 5px, đẩy lệch nút Đăng xuất */
 .menu-button {
   display: flex;
   align-items: center;
@@ -85,6 +87,7 @@
   border-radius: var(--radius);
   font-size: 15px;
   font-weight: 600;
+  line-height: 19px;
   text-align: left;
   color: var(--text);
   transition: background-color 0.2s, color 0.2s;
@@ -114,11 +117,12 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  margin-top: 12px;
+  margin-top: 6px;             /* theo Figma: chữ "Đăng xuất" cách đường kẻ 17px */
   padding: 11px 14px;
   border-radius: var(--radius);
   font-size: 15px;
   font-weight: 600;
+  line-height: 19px;
   color: var(--error);
 }
 
@@ -127,16 +131,13 @@
 }
 
 
-/* =============== 3. Ô THỐNG KÊ =============== */
+/* =============== 3. Ô THỐNG KÊ ===============
+   Theo Figma: lưới 4 cột đều nhau (mỗi ô 202px ở khung 856px), khách hàng có 3 ô nên trống cột cuối,
+   bác sĩ có đủ 4 ô. Ô: viền 1px, bo 16px, đệm 18px; số 22px đậm 800; nhãn 13px màu xám. */
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-}
-
-/* Bác sĩ có 4 ô -> xếp 2x2 rộng rãi thay vì 4 cột chật */
-.stat-row:has(.stat-card:nth-child(4)) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .stat-card {
@@ -144,16 +145,16 @@
   align-items: center;
   gap: 14px;
   min-width: 0;
-  padding: 20px;
+  padding: 18px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background-color: var(--white);
-  container-type: inline-size;
 }
 
 .stat-card > div {
   min-width: 0;
   flex: 1;
+  padding-bottom: 1px;
 }
 
 .stat-icon {
@@ -169,31 +170,42 @@
   color: var(--primary);
 }
 
+/* Số liệu luôn nằm trên 1 dòng (không ngắt "570.000" và "đ" thành 2 dòng) */
 .stat-card strong {
   display: block;
-  font-size: clamp(18px, 10cqi, 24px);
+  font-size: 22px;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
+/* Số tiền dài (từ 1 triệu trở lên) -> chữ nhỏ dần để vẫn nằm gọn trong ô (js/ho-so.js thêm class) */
 .stat-card strong.stat-value-long {
-  font-size: clamp(15px, 7cqi, 20px);
+  font-size: 18px;
+}
+
+.stat-card strong.stat-value-xlong {
+  font-size: 15px;
 }
 
 .stat-card small {
   display: block;
-  margin-top: 2px;
+  margin-top: 3px;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--text-light);
 }
 
 
 /* =============== 4. KHUNG NỘI DUNG =============== */
-/* Mặc định ẩn hết, JS thêm .active cho khung đang xem */
+/* Mặc định ẩn hết, JS thêm .active cho khung đang xem.
+   scroll-margin-top: link dạng ho-so.html#lich-hen chỉ để CHỌN khung cần mở. Không có dòng này thì
+   trình duyệt tự cuộn tới khung đó, che mất thanh trên cùng, các ô thống kê và tiêu đề khung nằm dưới
+   header dính. Khoảng lề rất lớn làm điểm cuộn tới luôn là đầu trang. */
 .account-panel {
   display: none;
+  scroll-margin-top: 5000px;
 }
 
 .account-panel.active {
@@ -214,9 +226,25 @@
 }
 
 .panel-note {
-  margin: -8px 0 18px;
+  margin: 0 0 16px;
   font-size: 14px;
+  line-height: 20px;
   color: var(--text-light);
+}
+
+/* Link chữ ở góc phải tiêu đề khung (theo Figma "Liên kết phụ": icon + chữ xanh, không viền) */
+.panel-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  color: var(--primary);
+}
+
+.panel-link:hover {
+  text-decoration: underline;
 }
 
 /* Các nút lọc theo trạng thái */
@@ -405,44 +433,34 @@
   margin-top: 4px;
 }
 
-/* 7 ô chọn ngày làm việc */
+/* 7 ô chọn ngày làm việc (theo Figma): lưới 4 cột, mỗi ô 190 x 46px, ô tích bên trái chữ.
+   Kiểu ô giống các ô bật/tắt ở trang Cài đặt (.toggle-option, mục 6b). */
 .weekday-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 10px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(4, 190px);
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
-.weekday {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 6px;
-  border: 2px solid var(--border);
-  border-radius: var(--radius);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.2s, background-color 0.2s;
-}
-
-.weekday:has(input:checked) {
-  border-color: var(--primary);
-  background-color: var(--primary-light);
-  color: var(--primary-dark);
-}
-
-.weekday input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary);
-}
-
+/* Bắt đầu ca / Kết thúc ca: 2 cột đều nhau như các hàng của form Hồ sơ hành nghề */
 .time-range {
   display: grid;
-  grid-template-columns: 200px 200px;
+  grid-template-columns: 1fr 1fr;
   gap: 20px;
+}
+
+.time-range .form-control {
+  height: 44px;
+}
+
+/* Dòng báo lỗi của giờ làm: luôn giữ chỗ 18px để nút Lưu không nhảy khi lỗi hiện ra */
+#schedule-error {
+  min-height: 18px;
+  margin: 6px 0 20px;
+}
+
+#practice-bio {
+  height: 104px;
 }
 
 
@@ -526,12 +544,13 @@
   gap: 12px;
 }
 
-.toggle-option {
+.toggle-option,
+.weekday {
   display: inline-flex;
   align-items: center;
   gap: 10px;
   min-height: 46px;
-  padding: 0 17px;
+  padding: 0 16px;             /* 16 + viền 1px = ô tích cách mép 17px như Figma */
   border: 1px solid #d1d5db;
   border-radius: var(--radius);
   background-color: var(--white);
@@ -539,19 +558,26 @@
   transition: border-color 0.2s, background-color 0.2s, color 0.2s;
 }
 
-.toggle-option:has(input:checked) {
+.weekday {
+  display: flex;               /* ô ngày làm việc giãn hết cột của lưới */
+}
+
+.toggle-option:has(input:checked),
+.weekday:has(input:checked) {
   border-color: var(--primary);
   background-color: var(--primary-light);
   color: var(--primary-dark);
   font-weight: 600;
 }
 
-.toggle-option:has(input:focus-visible) {
+.toggle-option:has(input:focus-visible),
+.weekday:has(input:focus-visible) {
   outline: 3px solid rgba(27, 160, 117, 0.45);
   outline-offset: 2px;
 }
 
-.toggle-option input {
+.toggle-option input,
+.weekday input {
   width: 18px;
   height: 18px;
   accent-color: var(--primary);
@@ -585,6 +611,13 @@
 
 
 /* =============== 7. RESPONSIVE =============== */
+/* Màn hình hẹp hơn bản thiết kế: 4 cột thống kê quá chật -> xếp 2 cột */
+@media (max-width: 1199px) {
+  .stat-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 992px) {
   .account-layout {
     grid-template-columns: 1fr;
@@ -603,11 +636,16 @@
   .menu-button {
     width: auto;
   }
+
+  /* Bố cục 1 cột: khung nội dung nằm dưới thẻ tài khoản -> link #ten-khung cuộn tới đúng khung,
+     chừa 88px cho header dính để không che tiêu đề khung */
+  .account-panel {
+    scroll-margin-top: 88px;
+  }
 }
 
 @media (max-width: 576px) {
-  .stat-row,
-  .stat-row:has(.stat-card:nth-child(4)) {
+  .stat-row {
     grid-template-columns: 1fr;
   }
 
@@ -625,10 +663,6 @@
   }
 
   .weekday-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  .time-range {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, 1fr);
   }
 }
