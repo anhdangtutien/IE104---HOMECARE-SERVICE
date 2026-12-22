@@ -455,7 +455,7 @@
    Kiểu ô giống các ô bật/tắt ở trang Cài đặt (.toggle-option, mục 6b). */
 .weekday-grid {
   display: grid;
-  grid-template-columns: repeat(4, 190px);
+  grid-template-columns: repeat(4, minmax(0, 190px));   /* tối đa 190px, khung hẹp hơn thì co lại */
   gap: 12px;
   margin-bottom: 16px;
 }
@@ -632,6 +632,13 @@
 /* Màn hình hẹp hơn bản thiết kế: 4 cột thống kê quá chật -> xếp 2 cột */
 @media (max-width: 1199px) {
   .stat-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Máy tính bảng dọc trở xuống: 4 ô ngày một hàng quá chật -> 2 ô một hàng */
+@media (max-width: 768px) {
+  .weekday-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
