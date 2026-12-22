@@ -134,16 +134,16 @@ function clearTodayNote() {
 function renderDates(doctor) {
   dateOptions.innerHTML = "";
 
-  // Ô HÔM NAY đứng đầu dải ngày, được tô đậm để biết hôm nay là ngày nào (tính theo ngày giờ của máy,
-  // nên sang ngày mới thì ô tô đậm tự chuyển theo). Dùng class riêng "date-today", không có data-date
-  // -> không bao giờ trở thành ngày được chọn
+  // Ô HÔM NAY đứng đầu dải ngày: trông như các ô ngày khác, chỉ có chữ "Hôm nay" màu xanh để biết
+  // hôm nay là ngày nào (tính theo ngày giờ của máy, nên sang ngày mới thì ô này tự chuyển theo).
+  // Dùng class riêng "date-today", không có data-date -> không bao giờ trở thành ngày được chọn
   const today = addDays(0);
   const todayButton = document.createElement("button");
   todayButton.type = "button";
   todayButton.className = "date-today";
   todayButton.title = "Hôm nay – lịch khám cần đặt trước ít nhất 1 ngày";
   todayButton.setAttribute("aria-disabled", "true");
-  todayButton.innerHTML = `Hôm nay<strong>${today.getDate()}</strong>Tháng ${today.getMonth() + 1}`;
+  todayButton.innerHTML = `<span class="date-today-label">Hôm nay</span><strong>${today.getDate()}</strong>Tháng ${today.getMonth() + 1}`;
   todayButton.addEventListener("click", function () {
     showError(null, "time-error", TODAY_NOTE);
   });
