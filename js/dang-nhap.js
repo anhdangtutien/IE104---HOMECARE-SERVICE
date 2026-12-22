@@ -65,7 +65,20 @@ for (const card of roleCards) {
     } else {
       registerLink.href = "dang-ky-khach-hang.html";
     }
+
+    // Bước 4: ô tài khoản của cách đăng nhập bằng mật khẩu (bác sĩ dùng được tên đăng nhập)
+    updateUsernameField();
   });
+}
+
+/* Ô tài khoản ở form mật khẩu:
+   - Khách hàng: chỉ đăng nhập bằng số điện thoại (đúng như Figma)
+   - Bác sĩ    : số điện thoại HOẶC tên đăng nhập (VD: tranngoct) */
+function updateUsernameField() {
+  const isDoctorRole = getSelectedRole() === "bac-si";
+  document.getElementById("username-label").textContent = isDoctorRole ? "Số điện thoại hoặc tên đăng nhập" : "Số điện thoại";
+  document.getElementById("username-icon").className = isDoctorRole ? "fa-regular fa-user" : "fa-solid fa-phone";
+  usernameInput.placeholder = isDoctorRole ? "Nhập số điện thoại hoặc tên đăng nhập" : "Nhập số điện thoại (10 hoặc 11 số)";
 }
 
 // Vai trò đang chọn: tìm radio name="role" đang được tích (:checked)
@@ -143,15 +156,26 @@ function saveUser(user) {
 loginForm.addEventListener("submit", async function (event) {
   event.preventDefault();   // chặn form tải lại trang
 
-  const username = usernameInput.value.trim();
+  // Bỏ khoảng trắng, dấu chấm, gạch nối trong số điện thoại ("0901 234 567" -> "0901234567")
+  let username = usernameInput.value.trim();
+  if (/^[\d\s.\-]+$/.test(username)) {
+    username = username.replace(/[\s.\-]/g, "");
+  }
   const password = passwordInput.value;
   let isValid = true;       // giả sử ban đầu là hợp lệ
 
-  // Kiểm tra số điện thoại: đúng 10 hoặc 11 chữ số (giống cách đăng nhập OTP)
+  // Có chữ cái -> đây là tên đăng nhập của bác sĩ (VD: tranngoct), không phải số điện thoại
+  const isLoginName = /[a-z]/i.test(username);
+
   if (username === "") {
-    showError("username-box", "username-error", "Vui lòng nhập số điện thoại");
+    showError("username-box", "username-error",
+      getSelectedRole() === "bac-si" ? "Vui lòng nhập số điện thoại hoặc tên đăng nhập" : "Vui lòng nhập số điện thoại");
     isValid = false;
-  } else if (/^\d{10,11}$/.test(username) === false) {
+  } else if (isLoginName && /^[a-z0-9._]{3,30}$/i.test(username) === false) {
+    showError("username-box", "username-error", "Tên đăng nhập chỉ gồm chữ không dấu và số, viết liền (VD: tranngoct)");
+    isValid = false;
+  } else if (isLoginName === false && /^\d{10,11}$/.test(username) === false) {
+    // Số điện thoại: đúng 10 hoặc 11 chữ số (giống cách đăng nhập OTP)
     showError("username-box", "username-error", "Số điện thoại phải gồm đúng 10 hoặc 11 chữ số");
     isValid = false;
   } else {
@@ -174,11 +198,14 @@ loginForm.addEventListener("submit", async function (event) {
     return;
   }
 
-  const selectedRole = getSelectedRole();
+  // Tên đăng nhập chỉ thuộc về tài khoản bác sĩ -> đăng nhập vai trò Bác sĩ dù form đang chọn Khách hàng
+  const selectedRole = isLoginName ? "bac-si" : getSelectedRole();
 
-  // 1. Đăng nhập qua máy chủ (nguồn chuẩn khi có API)
+  // 1. Đăng nhập qua máy chủ (nguồn chuẩn khi có API). Nút hiện vòng xoay ngay trong lúc chờ
+  const loginButton = loginForm.querySelector('button[type="submit"]');
   let serverUser = null;
   let hasServer = true;
+  setButtonBusy(loginButton, true);
   try {
     const res = await callApi("/api/auth?action=login-password", {
       method: "POST",
@@ -186,6 +213,7 @@ loginForm.addEventListener("submit", async function (event) {
     });
     serverUser = res.user;
   } catch (apiError) {
+    setButtonBusy(loginButton, false);
     if (apiError.status === 400) {
       if (apiError.message.includes("mật khẩu") || apiError.message.includes("Mật khẩu")) {
         showError("password-box", "password-error", apiError.message);
@@ -205,17 +233,19 @@ loginForm.addEventListener("submit", async function (event) {
 
   if (serverUser !== null) {
     rememberLogin(serverUser, true);
-    finishLogin(selectedRole);
+    finishLogin(serverUser.role);     // nút vẫn khóa tới khi chuyển trang -> không gửi đăng nhập 2 lần
     return;
   }
 
   // 2. Không có máy chủ: kiểm tra với tài khoản đã đăng ký trên trình duyệt này + tài khoản dùng thử
+  const loginName = username.toLowerCase();
   const allMatched = readAccounts().concat(getDemoAccounts()).filter(function (acc) {
-    return acc.phone === username;
+    return isLoginName ? acc.username === loginName : acc.phone === username;
   });
 
   if (allMatched.length === 0) {
-    showError("username-box", "username-error", "Số điện thoại này chưa được đăng ký trong hệ thống");
+    showError("username-box", "username-error",
+      isLoginName ? "Tên đăng nhập này không tồn tại trong hệ thống" : "Số điện thoại này chưa được đăng ký trong hệ thống");
     return;
   }
 
@@ -262,7 +292,7 @@ function getDemoAccounts() {
   ];
   for (const doctor of doctorData) {
     if (isSampleDoctor(doctor)) {
-      list.push({ phone: doctor.phone, fullname: doctor.name, password: DEMO_PASSWORD, role: "bac-si", doctorId: doctor.id });
+      list.push({ phone: doctor.phone, username: doctor.username, fullname: doctor.name, password: doctor.password, role: "bac-si", doctorId: doctor.id });
     }
   }
   return list;
@@ -378,7 +408,6 @@ function keepDigits(input) {
 }
 keepDigits(otpPhoneInput);
 keepDigits(otpCodeInput);
-keepDigits(usernameInput);      // ô số điện thoại của cách đăng nhập bằng mật khẩu
 
 // Đếm ngược "Gửi lại (60s)"
 function startCountdown(seconds) {
@@ -553,3 +582,6 @@ for (const item of comingSoonItems) {
     showComingSoon();         // popup "Sắp ra mắt" (js/tien-ich.js)
   });
 }
+
+// Trình duyệt có thể nhớ vai trò đã chọn khi tải lại trang -> đặt nhãn ô tài khoản theo vai trò đang chọn
+updateUsernameField();

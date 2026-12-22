@@ -595,17 +595,24 @@ if (bookingUser !== null && bookingUser.role === "bac-si") {
       </a>
     </div>`;
 } else if (bookingParams.get("id") !== null) {
-  // Chờ danh sách bác sĩ mới nhất từ máy chủ rồi mới dựng trang, để giá khám và lịch làm việc
-  // đúng với phần bác sĩ vừa sửa (máy chủ cũng kiểm tra lịch đặt theo đúng dữ liệu đó)
-  loadServerDoctors().then(function () {
-    const found = findDoctor(bookingParams.get("id"));
-    // draft: hồ sơ bác sĩ chưa hoàn tất, chưa nhận đặt lịch
-    if (found !== null && found.draft !== true) {
-      initBookingPage(found);
-    } else {
-      showNoDoctorSelected();
-    }
-  });
+  const cachedDoctor = findDoctor(bookingParams.get("id"));
+  // draft: hồ sơ bác sĩ chưa hoàn tất, chưa nhận đặt lịch
+  if (cachedDoctor !== null && cachedDoctor.draft !== true) {
+    // Dựng trang NGAY bằng dữ liệu đang có; giá khám / lịch làm việc vừa đổi trên máy chủ
+    // thì trang tự tải lại 1 lần (xem reloadIfDoctorChanged ở js/du-lieu.js)
+    initBookingPage(cachedDoctor);
+    reloadIfDoctorChanged(cachedDoctor.id);
+  } else {
+    // Trình duyệt chưa biết bác sĩ này (VD: bác sĩ mới đăng ký) -> chờ danh sách từ máy chủ
+    loadServerDoctors().then(function () {
+      const found = findDoctor(bookingParams.get("id"));
+      if (found !== null && found.draft !== true) {
+        initBookingPage(found);
+      } else {
+        showNoDoctorSelected();
+      }
+    });
+  }
 } else {
   showNoDoctorSelected();
 }

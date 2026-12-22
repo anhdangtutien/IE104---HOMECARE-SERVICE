@@ -102,6 +102,12 @@
     { panel: "ho-so-hanh-nghe", text: "Hồ sơ hành nghề", link: "ho-so.html#ho-so-hanh-nghe" }
   ];
 
+  // Khách hàng đã đăng nhập: thêm mục "Lịch hẹn của tôi" vào cuối menu để mở nhanh danh sách lịch đã đặt.
+  // panel = id của khung trong trang hồ sơ -> js/ho-so.js tô sáng mục này khi khung đó đang mở
+  if (loggedInUser !== null && isDoctorUser === false) {
+    menuItems.push({ panel: "lich-hen", text: "Lịch hẹn của tôi", link: "ho-so.html#lich-hen" });
+  }
+
   // data-page="..." ở thẻ <body> -> lấy bằng dataset.page
   // (trang không có data-page, VD trang đăng ký, thì kết quả là undefined)
   const currentPage = document.body.dataset.page;
@@ -112,13 +118,13 @@
   // Nút ở thanh trên cùng (theo Figma):
   // - Chưa đăng nhập: "Tài khoản" -> trang đăng nhập
   // - Đã đăng nhập  : nút bánh răng (cài đặt tài khoản) + nút "Hồ sơ cá nhân"
-  //   Khách hàng -> khung Thông tin cá nhân, Bác sĩ -> khung Hồ sơ hành nghề
+  //   Khách hàng -> khung Lịch hẹn của tôi (việc hay xem nhất), Bác sĩ -> khung Hồ sơ hành nghề
   let accountButtonHTML = `
     <a href="dang-nhap.html" class="btn btn-outline btn-pill btn-small">
       <i class="fa-regular fa-user"></i> Tài khoản
     </a>`;
   if (loggedInUser !== null) {
-    const profileLink = isDoctorUser ? "ho-so.html#ho-so-hanh-nghe" : "ho-so.html#thong-tin";
+    const profileLink = isDoctorUser ? "ho-so.html#ho-so-hanh-nghe" : "ho-so.html#lich-hen";
     accountButtonHTML = `
       <div class="topbar-actions">
         <a href="ho-so.html#cai-dat" class="btn-settings" id="settings-link" title="Cài đặt tài khoản" aria-label="Cài đặt tài khoản">
@@ -166,10 +172,11 @@
       }
 
       if (item.children === undefined) {
-        // Mục thường (không có menu con)
+        // Mục thường (không có menu con). Mục mở 1 khung của trang hồ sơ thì có thêm data-panel
+        const panelAttr = item.panel !== undefined ? ` data-panel="${item.panel}"` : "";
         html += `
           <li class="nav-item">
-            <a href="${item.link}" class="nav-link${activeClass}">${item.text}</a>
+            <a href="${item.link}" class="nav-link${activeClass}"${panelAttr}>${item.text}</a>
           </li>`;
       } else {
         // Mục có menu con: ghép các link con lại trước

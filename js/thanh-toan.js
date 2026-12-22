@@ -519,13 +519,21 @@ if (isDoctorUser) {
 } else if (pendingBooking === null) {
   showEmptyPending();
 } else {
-  // Chờ danh sách bác sĩ mới nhất từ máy chủ để số tiền hiện ra đúng bằng số máy chủ sẽ tính
-  loadServerDoctors().then(function () {
-    resolvePending();
-    if (payDoctor !== null && payService !== null) {
-      initPaymentPage();
-    } else {
-      showEmptyPending();
-    }
-  });
+  resolvePending();
+  if (payDoctor !== null && payService !== null) {
+    // Hiện trang NGAY bằng dữ liệu đang có; giá khám vừa đổi trên máy chủ thì trang tự tải lại 1 lần
+    // (xem reloadIfDoctorChanged ở js/du-lieu.js). Số tiền lưu vào lịch hẹn luôn do máy chủ tính.
+    initPaymentPage();
+    reloadIfDoctorChanged(payDoctor.id);
+  } else {
+    // Trình duyệt chưa biết bác sĩ của đơn này -> chờ danh sách bác sĩ từ máy chủ
+    loadServerDoctors().then(function () {
+      resolvePending();
+      if (payDoctor !== null && payService !== null) {
+        initPaymentPage();
+      } else {
+        showEmptyPending();
+      }
+    });
+  }
 }

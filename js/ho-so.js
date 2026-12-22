@@ -398,7 +398,14 @@ accountMenu.addEventListener("click", function (event) {
 
 /* ---------- 6. Ô THỐNG KÊ ---------- */
 function statCard(icon, value, label) {
-  const valueClass = String(value).length >= 11 ? ' class="stat-value-long"' : "";
+  // Số dài thì chữ nhỏ lại cho vừa ô: "1.250.000đ" (9–10 ký tự), "12.500.000đ" (từ 11 ký tự)
+  const length = String(value).length;
+  let valueClass = "";
+  if (length >= 11) {
+    valueClass = ' class="stat-value-xlong"';
+  } else if (length >= 9) {
+    valueClass = ' class="stat-value-long"';
+  }
   return `
     <div class="stat-card">
       <span class="stat-icon"><i class="${icon}"></i></span>
@@ -644,11 +651,12 @@ doctorList.addEventListener("click", async function (event) {
     return;
   }
 
-  // Đổi trạng thái (chờ máy chủ trả lời nếu là lịch trên database) rồi vẽ lại danh sách + ô thống kê.
+  // Đổi trạng thái rồi vẽ lại danh sách + ô thống kê. Lịch trên database: trang đổi ngay,
+  // sau đó mới chờ máy chủ trả lời (xem changeServerStatus ở mục 16).
   // Trả về false nếu không đổi được -> không hiện thông báo "thành công"
   async function applyStatus(newStatus) {
     hideNotice();
-    button.disabled = true;                 // chống bấm 2 lần khi mạng chậm
+    button.disabled = true;                 // chống bấm 2 lần
     const isDone = await changeStatus(code, newStatus);
     renderDoctorList();
     renderStats();
@@ -851,6 +859,7 @@ async function saveDoctorEdits(changes) {
       currentUser.profileComplete = result.user.profileComplete;
       writeStorage("homecare_user", currentUser);
     }
+    refreshServerDoctors();        // chạy ngầm: cập nhật bản lưu danh sách bác sĩ ở trình duyệt
   } catch (error) {
     // Không có máy chủ API (mở bằng Live Server) -> chỉ lưu ở trình duyệt. Lỗi khác -> dừng
     if (error.noServer !== true) {
@@ -908,7 +917,7 @@ practiceForm.addEventListener("submit", async function (event) {
   const currentDoc = getLoggedInDoctor();
   const wasComplete = isDoctorProfileComplete(currentDoc);
   const submitButton = practiceForm.querySelector('button[type="submit"]');
-  submitButton.disabled = true;                // chống bấm 2 lần khi mạng chậm
+  setButtonBusy(submitButton, true);           // hiện vòng xoay + chống bấm 2 lần
   const isSaved = await saveDoctorEdits({
     specialty: specialty,
     workplace: workplace,
@@ -918,7 +927,7 @@ practiceForm.addEventListener("submit", async function (event) {
     treats: document.getElementById("practice-treats").value.trim() || currentDoc.treats || "Khám, tư vấn và chăm sóc sức khỏe tại nhà",
     bio: document.getElementById("practice-bio").value.trim()
   });
-  submitButton.disabled = false;
+  setButtonBusy(submitButton, false);
   if (isSaved === false) {
     return;
   }
@@ -945,8 +954,8 @@ function fillScheduleForm() {
     const checked = workDays.includes(day) ? "checked" : "";
     html += `
       <label class="weekday">
-        ${WEEKDAY_NAMES[day]}
         <input type="checkbox" value="${day}" ${checked}>
+        ${WEEKDAY_NAMES[day]}
       </label>`;
   }
 
@@ -979,9 +988,9 @@ scheduleForm.addEventListener("submit", async function (event) {
   }
 
   const submitButton = scheduleForm.querySelector('button[type="submit"]');
-  submitButton.disabled = true;
+  setButtonBusy(submitButton, true);
   const isSaved = await saveDoctorEdits({ workDays: workDays, startTime: startTime, endTime: endTime });
-  submitButton.disabled = false;
+  setButtonBusy(submitButton, false);
   if (isSaved === false) {
     return;
   }
@@ -1019,8 +1028,18 @@ document.getElementById("logout-button").addEventListener("click", async functio
    AI prompt: "Tạo database lưu thông tin đặt lịch khám" – mục này được viết
    với sự hỗ trợ của AI.
    Chỉ áp dụng cho tài khoản đăng nhập bằng số điện thoại + OTP (verified: true). */
-let serverDoctorAppointments = [];       // lịch bệnh nhân đặt với bác sĩ (phía bác sĩ)
+/* Lịch bệnh nhân đặt với bác sĩ (phía bác sĩ). Lưu thêm 1 bản ở trình duyệt theo số điện thoại
+   của bác sĩ: lần sau mở trang là hiện NGAY bản đã lưu, trong lúc đó vẫn tải bản mới nhất từ database. */
+const DOCTOR_BOOKINGS_KEY = isDoctor ? "homecare_doctor_bookings_" + currentUser.phone : null;
+let serverDoctorAppointments = isDoctor ? readStorage(DOCTOR_BOOKINGS_KEY, []) : [];
 let lastServerProfile = null;            // hồ sơ bác sĩ nhận từ máy chủ ở lần tải trước (dạng chuỗi JSON)
+
+/* Đổi trạng thái lịch hẹn: trang đổi NGAY rồi mới gửi lên máy chủ (không bắt người dùng chờ mạng).
+   pendingStatus : { mã lịch: trạng thái mới } của các lịch đang chờ máy chủ trả lời
+   changeVersion : tăng 1 mỗi lần bắt đầu / kết thúc một lần đổi trạng thái. Lần tải danh sách nào
+                   bắt đầu trước đó thì có thể đang cầm dữ liệu cũ -> bỏ kết quả, tải lại. */
+const pendingStatus = {};
+let changeVersion = 0;
 
 // Mã lịch hẹn này có phải lịch lưu trên database không
 function isServerAppointment(code) {
@@ -1039,15 +1058,20 @@ async function loadServerAppointments() {
   if (isVerifiedUser(currentUser) === false) {
     return;
   }
+  const versionAtStart = changeVersion;
 
-  // 16.1. Danh sách bác sĩ mới nhất (tên bác sĩ trên thẻ lịch hẹn, phần bác sĩ đã sửa...)
-  await loadServerDoctors();
+  /* Gửi cả 3 yêu cầu CÙNG LÚC rồi mới chờ kết quả (trước đây gửi lần lượt, chậm gấp 3):
+     16.1. Danh sách bác sĩ mới nhất (tên bác sĩ trên thẻ lịch hẹn, phần bác sĩ đã sửa...)
+     16.2. Phiên đăng nhập còn không, có đúng tài khoản đang hiện trên trang không
+     16.4. Lịch hẹn: khách hàng -> lịch mình đã đặt; bác sĩ -> lịch bệnh nhân đặt với mình
+     .catch ở 2 yêu cầu sau: giữ lỗi lại để xử lý bên dưới theo đúng thứ tự. */
+  const doctorsRequest = loadServerDoctors();
+  const authRequest = callApi("/api/auth").catch(function (error) { return { failed: error }; });
+  const bookingsRequest = callApi("/api/bookings").catch(function (error) { return { failed: error }; });
 
-  // 16.2. Hỏi máy chủ: phiên đăng nhập còn không, có đúng tài khoản đang hiện trên trang không
-  let authData;
-  try {
-    authData = await callApi("/api/auth");
-  } catch (error) {
+  await doctorsRequest;
+  const authData = await authRequest;
+  if (authData.failed !== undefined) {
     return;                                   // không có máy chủ / mất mạng -> dùng dữ liệu ở trình duyệt
   }
   const serverUser = authData.user;
@@ -1080,22 +1104,30 @@ async function loadServerAppointments() {
     }
   }
 
-  // 16.4. Lịch hẹn: khách hàng -> lịch mình đã đặt; bác sĩ -> lịch bệnh nhân đặt với mình
-  let bookings;
-  try {
-    const data = await callApi("/api/bookings");
-    bookings = data.bookings;
-  } catch (error) {
-    if (error.status === 401) {
+  const bookingsData = await bookingsRequest;
+  if (bookingsData.failed !== undefined) {
+    if (bookingsData.failed.status === 401) {
       forceLogin("het-phien");
     }
     return;
   }
 
-  const fromServer = bookings.map(bookingToAppointment);
+  // Trong lúc chờ, người dùng vừa đổi trạng thái 1 lịch -> danh sách này có thể đã cũ, tải lại bản mới
+  if (versionAtStart !== changeVersion) {
+    return loadServerAppointments();
+  }
+
+  const fromServer = bookingsData.bookings.map(bookingToAppointment);
+  // Lịch đang chờ máy chủ ghi nhận trạng thái mới: giữ trạng thái người dùng vừa chọn
+  for (const item of fromServer) {
+    if (pendingStatus[item.code] !== undefined) {
+      item.status = pendingStatus[item.code];
+    }
+  }
 
   if (isDoctor) {
     serverDoctorAppointments = fromServer;
+    writeStorage(DOCTOR_BOOKINGS_KEY, fromServer);
     renderDoctorList();
   } else {
     // Khách hàng: thay các lịch cùng mã trong localStorage bằng bản mới nhất từ database
@@ -1109,18 +1141,70 @@ async function loadServerAppointments() {
   renderStats();
 }
 
-// Trả về true nếu máy chủ đã cập nhật, false nếu bị từ chối (đã hiện popup báo lỗi)
+// Ghi trạng thái mới của 1 lịch trên database vào bản đang giữ ở trình duyệt. Trả về trạng thái cũ
+function setServerStatusLocally(code, newStatus) {
+  let oldStatus = null;
+  if (isDoctor) {
+    for (const item of serverDoctorAppointments) {
+      if (item.code === code) {
+        oldStatus = item.status;
+        item.status = newStatus;
+      }
+    }
+    writeStorage(DOCTOR_BOOKINGS_KEY, serverDoctorAppointments);
+  } else {
+    const list = getAppointments();
+    for (const item of list) {
+      if (item.code === code) {
+        oldStatus = item.status;
+        item.status = newStatus;
+      }
+    }
+    saveAppointments(list);
+  }
+  return oldStatus;
+}
+
+// Vẽ lại danh sách lịch hẹn + các ô thống kê của vai trò đang xem
+function renderAppointments() {
+  if (isDoctor) {
+    renderDoctorList();
+  } else {
+    renderCustomerList();
+  }
+  renderStats();
+}
+
+/* Đổi trạng thái 1 lịch hẹn lưu trên database.
+   Bước 1: đổi NGAY trên trang (thẻ lịch chuyển tab, ô thống kê cập nhật) để người dùng thấy phản hồi tức thì.
+   Bước 2: gửi lên máy chủ. Máy chủ từ chối (lịch đã bị đổi ở nơi khác, hết phiên, mất mạng)
+           -> trả trang về trạng thái cũ, báo lỗi và tải lại danh sách mới nhất.
+   Trả về true nếu máy chủ đã cập nhật, false nếu bị từ chối (đã hiện popup báo lỗi). */
 async function changeServerStatus(code, newStatus) {
+  const oldStatus = setServerStatusLocally(code, newStatus);
+  pendingStatus[code] = newStatus;
+  changeVersion += 1;
+  renderAppointments();
+
   let isDone = true;
+  let failMessage = "";
   try {
     await callApi("/api/bookings", { method: "PATCH", body: { code: code, status: newStatus } });
   } catch (error) {
-    // VD: lịch đã bị người khác đổi trạng thái, hết phiên đăng nhập, mất mạng
     isDone = false;
-    await showPopup({ type: "warning", title: "Chưa cập nhật được lịch hẹn", message: error.message, confirmText: "Đóng" });
+    failMessage = error.message;
   }
-  // Tải lại từ database để hiện đúng trạng thái mới nhất
-  await loadServerAppointments();
+  delete pendingStatus[code];
+  changeVersion += 1;
+
+  if (isDone === false) {
+    if (oldStatus !== null) {
+      setServerStatusLocally(code, oldStatus);
+    }
+    renderAppointments();
+    await showPopup({ type: "warning", title: "Chưa cập nhật được lịch hẹn", message: failMessage, confirmText: "Đóng" });
+    loadServerAppointments();                 // chạy ngầm: lấy trạng thái thật trên database
+  }
   return isDone;
 }
 

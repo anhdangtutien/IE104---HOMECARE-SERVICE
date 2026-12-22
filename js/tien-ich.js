@@ -158,15 +158,25 @@ function showComingSoon() {
 }
 
 
+/* ---------- 1b. NÚT ĐANG XỬ LÝ ----------
+   Bấm nút cần gọi máy chủ (đăng nhập, lưu hồ sơ...) -> nút hiện vòng xoay NGAY và tạm khóa,
+   để người dùng biết trang đã nhận lệnh và không bấm 2 lần. Xong việc gọi lại với isBusy = false. */
+function setButtonBusy(button, isBusy) {
+  button.disabled = isBusy;
+  button.classList.toggle("is-busy", isBusy);
+}
+
+
 /* ---------- 2. NÚT LÊN ĐẦU TRANG ----------
-   Theo Figma: nút nằm ở góc phải, cuối trang (cuộn tới cuối mới thấy),
-   bấm 1 lần là cuộn về đầu trang. Trang ngắn (không có thanh cuộn) thì ẩn nút. */
+   Nút tròn nằm cố định ở góc dưới bên phải màn hình (hình dáng theo Figma).
+   Vừa cuộn xuống là nút hiện ra ngay, về tới đầu trang thì ẩn đi; bấm 1 lần là cuộn về đầu trang. */
 (function () {
   function setupScrollTop() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "scroll-top";
     button.id = "scroll-top";
+    button.hidden = true;                    // đang ở đầu trang -> chưa cần nút
     button.setAttribute("aria-label", "Lên đầu trang");
     button.title = "Lên đầu trang";
     button.innerHTML = '<svg viewBox="0 0 16 18" width="16" height="18" aria-hidden="true"><path d="M8 17V2M2 8l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -179,18 +189,16 @@ function showComingSoon() {
 
     document.body.appendChild(button);
 
-    // Chỉ hiện nút khi trang dài hơn màn hình (có gì để cuộn lên)
+    // Đã cuộn xuống (dù chỉ 1 chút) -> hiện nút; đang ở đầu trang -> ẩn
     function updateVisibility() {
-      const isLongPage = document.documentElement.scrollHeight > window.innerHeight + 80;
-      button.hidden = isLongPage === false;
+      button.hidden = window.scrollY <= 0;
     }
     updateVisibility();
+    // passive: true -> báo trình duyệt hàm này không chặn thao tác cuộn, cuộn trang vẫn mượt
+    window.addEventListener("scroll", updateVisibility, { passive: true });
     window.addEventListener("resize", updateVisibility);
+    // Tải lại trang khi đang ở giữa trang: trình duyệt tự cuộn về chỗ cũ sau khi tải xong
     window.addEventListener("load", updateVisibility);
-    // Nội dung do JS vẽ thêm (danh sách bác sĩ, lịch hẹn...) làm trang dài ra -> kiểm tra lại
-    if (typeof ResizeObserver === "function") {
-      new ResizeObserver(updateVisibility).observe(document.body);
-    }
   }
 
   if (document.readyState === "loading") {

@@ -119,12 +119,21 @@ const doctorData = [
 ];
 
 /* 12 người ở trên là BÁC SĨ MẪU, mỗi người có 1 tài khoản dùng thử để đăng nhập khu làm việc:
-     số điện thoại 0901234567 (mã 1) -> 0901234578 (mã 12), mật khẩu DEMO_PASSWORD.
+     tên đăng nhập = họ tên viết liền không dấu       (Trần Ngọc T -> tranngoct)
+     mật khẩu      = chữ cái đầu của họ tên + "123"   (Trần Ngọc T -> tnt123)
+     hoặc dùng số điện thoại 0901234567 (mã 1) -> 0901234578 (mã 12) với cùng mật khẩu đó.
    Nhờ vậy khách đặt lịch với bác sĩ nào thì đăng nhập tài khoản của đúng bác sĩ đó sẽ thấy lịch vừa đặt.
    (Danh sách phía máy chủ nằm ở api/_lib/catalog.js – sửa ở đây thì sửa cả bên đó.)
    baseVisits : số lượt khám gốc, lượt khám xong mới sẽ được cộng thêm vào (xem getDoctorVisits) */
 const SAMPLE_DOCTOR_COUNT = doctorData.length;
-const DEMO_PASSWORD = "password123";
+const DEMO_PASSWORD = "password123";      // mật khẩu của khách hàng dùng thử 0912345678
+
+// "ThS. Trần Ngọc T" -> ["tran", "ngoc", "t"]: bỏ học vị, bỏ dấu tiếng Việt, viết thường
+function getNameWords(fullName) {
+  const withoutTitle = fullName.replace(/^(ThS|BS|ĐD|TS|PGS)\.\s*/, "");
+  const noAccent = withoutTitle.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+  return noAccent.toLowerCase().split(/\s+/);
+}
 
 // Lịch làm việc viết gọn thành 1 chuỗi để so sánh: "1,3,5|08:00|17:00"
 function getScheduleKey(doctor) {
@@ -133,6 +142,9 @@ function getScheduleKey(doctor) {
 
 for (const doctor of doctorData) {
   doctor.phone = "09012345" + (66 + doctor.id);       // mã 1 -> 0901234567
+  const nameWords = getNameWords(doctor.name);
+  doctor.username = nameWords.join("");                                                    // tranngoct
+  doctor.password = nameWords.map(function (word) { return word[0]; }).join("") + "123";   // tnt123
   doctor.baseVisits = doctor.visits;
   // Lịch làm việc và chuyên trị gốc -> biết bác sĩ đã tự sửa hay chưa (js/dat-kham.js dùng)
   doctor.baseSchedule = getScheduleKey(doctor);
@@ -748,7 +760,45 @@ function loadServerDoctors() {
   return serverDoctorsPromise;
 }
 
+// Bỏ kết quả đã tải, hỏi lại máy chủ (dùng sau khi bác sĩ lưu hồ sơ hành nghề / lịch làm việc,
+// để bản lưu ở trình duyệt khớp ngay với database)
+function refreshServerDoctors() {
+  serverDoctorsPromise = null;
+  return loadServerDoctors();
+}
+
 mergeServerDoctors(readStorage("homecare_server_doctors", []), false);
+
+/* Trang đặt lịch / thanh toán hiện NGAY bằng dữ liệu bác sĩ đang có (bản lưu từ lần tải trước),
+   không bắt người dùng chờ máy chủ. Song song đó vẫn tải bản mới nhất; nếu những thông tin ảnh hưởng
+   tới việc đặt lịch của bác sĩ đang hiện (giá khám, ngày giờ làm việc...) vừa thay đổi thì tải lại
+   trang 1 lần để hiện đúng. Máy chủ luôn tự tính tiền và kiểm tra ngày giờ nên dữ liệu lưu không bao giờ sai. */
+function getBookingSignature(doctor) {
+  if (doctor === null || doctor.draft === true) {
+    return "khong-dat-duoc";
+  }
+  return [doctor.name, doctor.type, doctor.price, doctor.workDays.join(","), doctor.startTime, doctor.endTime].join("|");
+}
+
+function reloadIfDoctorChanged(doctorId) {
+  const before = getBookingSignature(findDoctor(doctorId));
+  loadServerDoctors().then(function () {
+    if (getBookingSignature(findDoctor(doctorId)) === before) {
+      return;
+    }
+    // Chống tải lại liên tục: mỗi trang chỉ tự tải lại tối đa 1 lần trong 10 giây
+    let lastReload = 0;
+    try {
+      lastReload = Number(sessionStorage.getItem("homecare_reload_at")) || 0;
+      sessionStorage.setItem("homecare_reload_at", String(Date.now()));
+    } catch (error) {
+      return;                       // trình duyệt chặn sessionStorage -> không tự tải lại
+    }
+    if (Date.now() - lastReload > 10000) {
+      window.location.reload();
+    }
+  });
+}
 
 
 /* ---------- 8. LƯỢT KHÁM VÀ ĐÁNH GIÁ ---------- */
