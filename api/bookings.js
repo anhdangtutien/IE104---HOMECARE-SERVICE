@@ -241,7 +241,8 @@ async function handlePost(req, res) {
   const isOnline = catalog.isHomeService(service) === false;
   const ward = isOnline ? "" : cleanText(body.ward, 100);
   const street = isOnline ? "" : cleanText(body.street, 200);
-  if (isOnline === false && (ward === "" || street.length < 5)) {
+  // Số nhà, tên đường: nhận mọi nội dung, chỉ không được để trống (giống kiểm tra ở js/dat-lich.js)
+  if (isOnline === false && (ward === "" || street === "")) {
     throw new HttpError(400, "Vui lòng nhập đầy đủ địa chỉ khám");
   }
 
