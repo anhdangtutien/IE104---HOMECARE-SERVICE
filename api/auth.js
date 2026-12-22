@@ -50,7 +50,7 @@ function publicUser(user) {
   return result;
 }
 
-// Tài khoản dùng thử: 12 bác sĩ mẫu và khách hàng mẫu (mật khẩu catalog.DEMO_PASSWORD).
+// Tài khoản dùng thử: 12 bác sĩ mẫu và khách hàng mẫu (mật khẩu ban đầu: catalog.getDemoPassword).
 // Trả về họ tên của tài khoản dùng thử, không phải tài khoản dùng thử thì null
 function getDemoName(phone, role) {
   if (role === "bac-si") {
@@ -66,9 +66,23 @@ async function createDemoUser(phone, role) {
     phone: phone,
     role: role,
     name: getDemoName(phone, role),
-    password_hash: auth.hashPassword(catalog.DEMO_PASSWORD),
+    password_hash: auth.hashPassword(catalog.getDemoPassword(phone, role)),
     last_login_at: new Date().toISOString()
   });
+}
+
+/* Tài khoản bác sĩ mẫu tạo từ bản trước còn giữ mật khẩu dùng chung cũ (catalog.DEMO_PASSWORD)
+   -> chuyển sang mật khẩu riêng của bác sĩ đó (VD: tnt123), để mỗi tài khoản chỉ có đúng 1 mật khẩu.
+   Gọi mỗi lần tài khoản bác sĩ đăng nhập; tài khoản khác thì trả lại nguyên dòng cũ.
+   (Trang Cài đặt không cho bác sĩ mẫu đặt lại mật khẩu dùng chung cũ, xem changePassword.) */
+async function useOwnDoctorPassword(user) {
+  const ownPassword = user.role === "bac-si" ? catalog.getDemoPassword(user.phone, "bac-si") : null;
+  if (ownPassword === null || !user.password_hash ||
+      auth.safeEqual(user.password_hash, auth.hashPassword(catalog.DEMO_PASSWORD)) === false) {
+    return user;
+  }
+  const updated = await db.update("users", { id: user.id }, { password_hash: auth.hashPassword(ownPassword) });
+  return updated[0] || user;
 }
 
 /* Số điện thoại này đăng nhập vai trò Bác sĩ được không.
@@ -181,7 +195,7 @@ async function verifyOtp(req, res) {
   let user;
   if (existing !== null) {
     const updated = await db.update("users", { id: existing.id }, { last_login_at: new Date().toISOString() });
-    user = updated[0] || existing;
+    user = await useOwnDoctorPassword(updated[0] || existing);
   } else if (getDemoName(phone, role) !== null) {
     // Tài khoản dùng thử (bác sĩ mẫu / khách hàng mẫu) đăng nhập lần đầu
     user = await createDemoUser(phone, role);
@@ -252,11 +266,30 @@ async function register(req, res) {
 
 async function loginPassword(req, res) {
   const body = await readJson(req);
-  const phone = auth.normalizePhone(body.username);
+  const typed = String(body.username || "").trim();
   const password = String(body.password || "");
-  const role = body.role === "bac-si" ? "bac-si" : "khach-hang";
+  let phone = auth.normalizePhone(typed);
+  let role = body.role === "bac-si" ? "bac-si" : "khach-hang";
 
-  if (auth.isValidPhone(phone) === false) {
+  if (typed === "") {
+    throw new HttpError(400, "Vui lòng nhập số điện thoại hoặc tên đăng nhập");
+  }
+
+  /* Ô đăng nhập nhận 2 kiểu:
+     - Số điện thoại (10 hoặc 11 chữ số) + vai trò đang chọn
+     - Tên đăng nhập của bác sĩ (VD: tranngoct). Tên đăng nhập chỉ thuộc về 1 tài khoản bác sĩ
+       nên không cần xét vai trò đang chọn ở form. */
+  if (/[a-z]/i.test(typed)) {
+    if (/^[a-z0-9._]{3,30}$/i.test(typed) === false) {
+      throw new HttpError(400, "Tên đăng nhập chỉ gồm chữ không dấu và số, viết liền (VD: tranngoct)");
+    }
+    const byUsername = catalog.findDoctorByUsername(typed);
+    if (byUsername === null) {
+      throw new HttpError(400, "Tên đăng nhập này không tồn tại trong hệ thống");
+    }
+    phone = byUsername.phone;
+    role = "bac-si";
+  } else if (auth.isValidPhone(phone) === false) {
     throw new HttpError(400, "Vui lòng nhập số điện thoại hợp lệ (10 hoặc 11 chữ số)");
   }
   if (password === "") {
@@ -265,14 +298,18 @@ async function loginPassword(req, res) {
 
   const found = await db.select("users", { phone: phone, role: role }, { limit: 1 });
   let user = found[0];
-  const isDemo = getDemoName(phone, role) !== null;
+  const demoPassword = catalog.getDemoPassword(phone, role);     // null = không phải tài khoản dùng thử
 
-  // Tài khoản dùng thử đăng nhập lần đầu: tạo dòng trong bảng users với mật khẩu dùng thử
-  if (user === undefined && isDemo) {
-    if (password !== catalog.DEMO_PASSWORD) {
+  // Tài khoản dùng thử đăng nhập lần đầu: tạo dòng trong bảng users với mật khẩu ban đầu
+  if (user === undefined && demoPassword !== null) {
+    if (password !== demoPassword) {
       throw new HttpError(400, "Mật khẩu không chính xác");
     }
     user = await createDemoUser(phone, role);
+  }
+
+  if (user !== undefined) {
+    user = await useOwnDoctorPassword(user);
   }
 
   // Dòng vai trò bác sĩ chưa có họ tên = chưa đăng ký hồ sơ -> coi như chưa có tài khoản
@@ -438,6 +475,10 @@ async function changePassword(req, res) {
     if (currentPassword === newPassword) {
       throw new HttpError(400, "Mật khẩu mới phải khác mật khẩu hiện tại");
     }
+  }
+  // Bác sĩ mẫu: không nhận lại mật khẩu dùng chung của bản cũ (lần đăng nhập sau sẽ bị coi là tài khoản cũ)
+  if (user.role === "bac-si" && catalog.getDemoPassword(user.phone, "bac-si") !== null && newPassword === catalog.DEMO_PASSWORD) {
+    throw new HttpError(400, "Mật khẩu này quá phổ biến, vui lòng chọn mật khẩu khác");
   }
 
   await db.update("users", { id: user.id }, { password_hash: auth.hashPassword(newPassword) });

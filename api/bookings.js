@@ -98,14 +98,24 @@ function weekdayOf(dateKey) {
 }
 
 /* Lịch đã qua ngày khám mà bác sĩ vẫn chưa xác nhận -> tự chuyển sang "Đã hủy",
-   để không còn lịch "Chờ xác nhận" nằm ở quá khứ. Chạy trước mỗi lần đọc / sửa lịch hẹn.
-   (Lịch đã xác nhận thì giữ nguyên, chờ bác sĩ bấm "Đã khám xong".) */
+   để không còn lịch "Chờ xác nhận" nằm ở quá khứ. Chạy mỗi lần đọc / sửa lịch hẹn.
+   (Lịch đã xác nhận thì giữ nguyên, chờ bác sĩ bấm "Đã khám xong".)
+   Để API trả lời nhanh, việc ghi "Đã hủy" vào database chạy SONG SONG với câu đọc dữ liệu;
+   dòng vừa đọc lên được áp cùng quy tắc bằng withExpiry() nên kết quả luôn đúng dù câu nào xong trước. */
 async function expireOldBookings() {
   try {
     await db.update("bookings", { status: "cho-xac-nhan", booking_date: { lt: vnDateKey(0) } }, { status: "da-huy" });
   } catch (error) {
     // Không dọn được cũng không sao, vẫn trả dữ liệu bình thường
   }
+}
+
+// Dòng lịch hẹn "Chờ xác nhận" đã qua ngày khám -> coi là "Đã hủy" (giống expireOldBookings)
+function withExpiry(row) {
+  if (row !== null && row.status === "cho-xac-nhan" && row.booking_date < vnDateKey(0)) {
+    return Object.assign({}, row, { status: "da-huy" });
+  }
+  return row;
 }
 
 async function findByCode(code) {
@@ -138,12 +148,12 @@ async function handleGet(req, res) {
   }
 
   const session = auth.requireUser(req);
-  await expireOldBookings();
 
   // 2.2. Một lịch hẹn theo mã
   const code = query.get("code");
   if (code !== null) {
-    const row = await findByCode(code);
+    const found = await Promise.all([findByCode(code), expireOldBookings()]);
+    const row = withExpiry(found[0]);
     if (row === null || canAccess(session, row) === false) {
       throw new HttpError(404, "Không tìm thấy lịch hẹn " + code);
     }
@@ -159,8 +169,11 @@ async function handleGet(req, res) {
   } else {
     filters = { user_id: session.uid };
   }
-  const rows = await db.select("bookings", filters, { order: "created_at.desc", limit: 200 });
-  sendJson(res, 200, { bookings: rows.map(toClient) });
+  const results = await Promise.all([
+    db.select("bookings", filters, { order: "created_at.desc", limit: 200 }),
+    expireOldBookings()
+  ]);
+  sendJson(res, 200, { bookings: results[0].map(withExpiry).map(toClient) });
 }
 
 
@@ -295,8 +308,8 @@ async function handlePost(req, res) {
 async function handlePatch(req, res) {
   const session = auth.requireUser(req);
   const body = await readJson(req);
-  await expireOldBookings();
-  const row = await findByCode(cleanText(body.code, 20));
+  const found = await Promise.all([findByCode(cleanText(body.code, 20)), expireOldBookings()]);
+  const row = withExpiry(found[0]);
 
   if (row === null || canAccess(session, row) === false) {
     throw new HttpError(404, "Không tìm thấy lịch hẹn");
