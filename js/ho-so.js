@@ -1054,6 +1054,10 @@ document.getElementById("logout-button").addEventListener("click", async functio
   }
 
   removeStorage("homecare_user");
+  // Bác sĩ: xóa luôn bản lưu lịch hẹn bệnh nhân, không để thông tin bệnh nhân nằm lại trên máy dùng chung
+  if (isDoctor) {
+    removeStorage(DOCTOR_BOOKINGS_KEY);
+  }
   // Xóa cookie đăng nhập trên máy chủ (lỗi mạng cũng vẫn đăng xuất ở trình duyệt)
   try {
     await callApi("/api/auth?action=logout", { method: "POST" });
