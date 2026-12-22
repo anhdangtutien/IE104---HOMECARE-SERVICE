@@ -186,7 +186,7 @@ Quy tắc tài khoản bác sĩ:
 | `homecare_appointments` | Bản sao lịch hẹn để hiển thị nhanh (lịch thật nằm trong database, `ho-so.js` tải lại mỗi lần mở trang) | `thanh-toan.js`, `ho-so.js` |
 | `homecare_doctor_profile` | Hồ sơ hành nghề, lịch làm việc bác sĩ tự sửa | `ho-so.js` |
 | `homecare_profile` | Thông tin cá nhân khách hàng (trang đặt lịch đọc để điền sẵn form) | `ho-so.js` |
-| `homecare_sample_status` | Trạng thái đã đổi của các lịch hẹn mẫu (lịch mẫu tự tính ngày theo hôm nay, dùng chung cho khách hàng mẫu và bác sĩ) | `du-lieu.js`, `ho-so.js` |
+| `homecare_sample_status` | Trạng thái đã đổi của các lịch hẹn mẫu, chỉ giữ trong ngày đổi (lịch mẫu tự tính ngày theo hôm nay, dùng chung cho khách hàng mẫu và bác sĩ) | `du-lieu.js`, `ho-so.js` |
 
 ---
 
