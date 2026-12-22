@@ -130,6 +130,20 @@
   margin-top: 4px;
 }
 
+/* Dòng ghi chú có icon (i) ở đầu: icon 1 cột, chữ 1 cột riêng
+   -> chữ xuống dòng vẫn thẳng hàng với chữ đầu tiên, không chui xuống dưới icon */
+.pay-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+}
+
+.pay-note i {
+  flex-shrink: 0;
+  line-height: inherit;        /* icon cao bằng 1 dòng chữ -> nằm giữa dòng đầu tiên */
+}
+
 .qr-box {
   display: flex;
   align-items: center;
