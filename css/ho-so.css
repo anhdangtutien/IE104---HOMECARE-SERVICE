@@ -157,6 +157,24 @@
   padding-bottom: 1px;
 }
 
+/* Ô thống kê bấm được (Lịch sắp tới, Đã hoàn thành, Chờ xác nhận): bấm để mở danh sách lịch hẹn tương ứng.
+   Lúc bình thường giống hệt ô thường (theo Figma), rê chuột vào thì viền xanh + bóng nhẹ để biết là bấm được. */
+.stat-card-link {
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.stat-card-link:hover {
+  border-color: var(--primary);
+  box-shadow: 0 4px 14px rgba(27, 160, 117, 0.14);
+}
+
+.stat-card-link:focus-visible {
+  outline: 3px solid rgba(27, 160, 117, 0.45);
+  outline-offset: 2px;
+}
+
 .stat-icon {
   display: flex;
   align-items: center;
