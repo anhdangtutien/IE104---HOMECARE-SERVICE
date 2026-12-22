@@ -16,7 +16,7 @@ create table if not exists public.users (
   name          text,
   role          text not null default 'khach-hang'
                 check (role in ('khach-hang', 'bac-si')),
-  password_hash text,                                     -- bản băm mật khẩu (HMAC-SHA256)
+  password_hash text,                                     -- bản băm mật khẩu (scrypt + muối riêng)
   profile       jsonb not null default '{}'::jsonb,       -- hồ sơ hành nghề & lịch làm việc (bác sĩ)
   created_at    timestamptz not null default now(),
   last_login_at timestamptz,
