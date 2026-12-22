@@ -77,8 +77,7 @@ async function createDemoUser(phone, role) {
    (Trang Cài đặt không cho bác sĩ mẫu đặt lại mật khẩu dùng chung cũ, xem changePassword.) */
 async function useOwnDoctorPassword(user) {
   const ownPassword = user.role === "bac-si" ? catalog.getDemoPassword(user.phone, "bac-si") : null;
-  if (ownPassword === null || !user.password_hash ||
-      auth.safeEqual(user.password_hash, auth.hashPassword(catalog.DEMO_PASSWORD)) === false) {
+  if (ownPassword === null || auth.verifyPassword(catalog.DEMO_PASSWORD, user.password_hash) === false) {
     return user;
   }
   const updated = await db.update("users", { id: user.id }, { password_hash: auth.hashPassword(ownPassword) });
@@ -332,14 +331,16 @@ async function loginPassword(req, res) {
     throw new HttpError(400, "Tài khoản chưa cài đặt mật khẩu. Vui lòng đăng nhập bằng mã OTP.");
   }
 
-  if (auth.safeEqual(user.password_hash, auth.hashPassword(password)) === false) {
+  if (auth.verifyPassword(password, user.password_hash) === false) {
     throw new HttpError(400, "Mật khẩu không chính xác");
   }
 
-  // Cập nhật thời gian đăng nhập
-  const updated = await db.update("users", { id: user.id }, {
-    last_login_at: new Date().toISOString()
-  });
+  // Cập nhật thời gian đăng nhập. Tài khoản còn bản băm mật khẩu kiểu cũ thì nhân lúc này băm lại kiểu mới
+  const changes = { last_login_at: new Date().toISOString() };
+  if (auth.isLegacyHash(user.password_hash)) {
+    changes.password_hash = auth.hashPassword(password);
+  }
+  const updated = await db.update("users", { id: user.id }, changes);
   const currentUser = updated[0] || user;
 
   auth.setSessionCookie(req, res, auth.createSessionToken(currentUser));
@@ -469,7 +470,7 @@ async function changePassword(req, res) {
   }
 
   if (user.password_hash) {
-    if (auth.safeEqual(user.password_hash, auth.hashPassword(currentPassword)) === false) {
+    if (auth.verifyPassword(currentPassword, user.password_hash) === false) {
       throw new HttpError(400, "Mật khẩu hiện tại không chính xác");
     }
     if (currentPassword === newPassword) {
