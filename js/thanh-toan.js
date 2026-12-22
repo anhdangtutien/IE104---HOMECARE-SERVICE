@@ -311,6 +311,17 @@ paymentForm.addEventListener("submit", async function (event) {
 
   setConfirmLoading(true, "Đang lưu lịch hẹn...");
 
+  // Bấm rất sớm, khi danh sách bác sĩ mới nhất chưa về: chờ nó về trước (tối đa 4 giây). Nếu giá khám vừa đổi
+  // thì trang đang tự tải lại để hiện số tiền mới (reloadIfDoctorChanged) -> không gửi đơn với số tiền cũ trên màn hình.
+  // Bình thường danh sách đã về từ trước khi người dùng kịp tích ô đồng ý nên không phải chờ gì.
+  await Promise.race([
+    loadServerDoctors(),
+    new Promise(function (resolve) { setTimeout(resolve, 4000); })
+  ]);
+  if (isPageReloading) {
+    return;
+  }
+
   // 8.1. Gửi lịch hẹn lên máy chủ (KHÔNG gửi số tiền: máy chủ tự tính)
   let booking;
   try {

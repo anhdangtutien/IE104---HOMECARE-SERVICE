@@ -54,10 +54,11 @@ function clearError(input, errorId) {
 
 /* ---------- 5. BÁC SĨ ĐÃ CHỌN ---------- */
 function renderDoctorMini(doctor) {
+  // Tên, chuyên khoa của bác sĩ tự đăng ký là chữ do người dùng nhập -> escapeHTML để không bị chèn mã HTML
   document.getElementById("doctor-mini").innerHTML = `
-    <div class="avatar">${doctor.letter}</div>
+    <div class="avatar">${escapeHTML(doctor.letter)}</div>
     <div class="doctor-mini-info">
-      <h3>${doctor.name}</h3>
+      <h3>${escapeHTML(doctor.name)}</h3>
       <p>${escapeHTML(doctor.specialty)}</p>
     </div>
     <div class="doctor-mini-links">

@@ -570,6 +570,20 @@ function getAllLocalAppointments() {
    lưu riêng trong localStorage theo mã lịch hẹn. */
 const SAMPLE_STATUS_KEY = "homecare_sample_status";
 
+/* Trạng thái người dùng đã đổi trên các lịch hẹn mẫu (xác nhận, khám xong, hủy...), lưu dạng
+     { day: "2026-12-23", statuses: { HC905117: "sap-toi" } }
+   Ngày giờ của lịch mẫu được tính lại theo "hôm nay" mỗi ngày (xem sampleWorkDate), nên sang ngày mới
+   chúng là một loạt lịch mới -> phần trạng thái đã đổi chỉ có giá trị trong đúng NGÀY đổi.
+   Nếu giữ sang hôm sau sẽ có lịch "Đã hoàn thành" mà ngày khám lại nằm ở tương lai. */
+function readSampleStatus() {
+  const saved = readStorage(SAMPLE_STATUS_KEY, null);
+  const isToday = saved !== null && typeof saved === "object" && saved.day === toDateKey(new Date());
+  if (isToday === false || saved.statuses === null || typeof saved.statuses !== "object") {
+    return {};                    // chưa đổi gì, bản lưu của ngày khác, hoặc bản lưu kiểu cũ
+  }
+  return saved.statuses;
+}
+
 // Lịch làm việc gốc của 3 bác sĩ có lịch mẫu (không đổi theo phần bác sĩ tự sửa,
 // vì lịch đã hẹn trước đó vẫn giữ nguyên ngày giờ)
 const SAMPLE_WORK_DAYS = { 1: [1, 3, 5], 3: [1, 2, 3, 4, 5, 6], 9: [0, 1, 2, 3, 4, 5, 6] };
@@ -628,7 +642,7 @@ function buildSamples() {
       note: "", total: 150000, payment: "Chuyển khoản ngân hàng", status: "hoan-thanh" }
   ];
 
-  const savedStatus = readStorage(SAMPLE_STATUS_KEY, {}) || {};
+  const savedStatus = readSampleStatus();
   for (const item of list) {
     // Tên hiện phía khách hàng kèm quan hệ: "Nguyễn Minh K (con)"
     item.patientName = item.relation === "Bản thân" ? item.patientOnly : item.patientOnly + " (" + item.relation.toLowerCase() + ")";
@@ -659,9 +673,9 @@ function getDoctorSamples(doctorId) {
 
 // Ghi nhớ trạng thái mới của 1 lịch mẫu
 function setSampleStatus(code, status) {
-  const saved = readStorage(SAMPLE_STATUS_KEY, {}) || {};
-  saved[code] = status;
-  writeStorage(SAMPLE_STATUS_KEY, saved);
+  const statuses = readSampleStatus();
+  statuses[code] = status;
+  writeStorage(SAMPLE_STATUS_KEY, { day: toDateKey(new Date()), statuses: statuses });
 }
 
 // Bản lưu lịch mẫu kiểu cũ (ngày cố định, lâu ngày sẽ thành lịch "chờ xác nhận" ở quá khứ) -> bỏ
@@ -780,23 +794,28 @@ function getBookingSignature(doctor) {
   return [doctor.name, doctor.type, doctor.price, doctor.workDays.join(","), doctor.startTime, doctor.endTime].join("|");
 }
 
+let isPageReloading = false;        // true = trang sắp tự tải lại -> các nút gửi dữ liệu nên dừng lại
+
 function reloadIfDoctorChanged(doctorId) {
   const before = getBookingSignature(findDoctor(doctorId));
   loadServerDoctors().then(function () {
-    if (getBookingSignature(findDoctor(doctorId)) === before) {
+    const after = getBookingSignature(findDoctor(doctorId));
+    if (after === before) {
       return;
     }
-    // Chống tải lại liên tục: mỗi trang chỉ tự tải lại tối đa 1 lần trong 10 giây
-    let lastReload = 0;
+    /* Chống tải lại vô hạn: ghi nhớ đã tải lại để hiện dữ liệu nào. Nếu tải lại rồi mà trang vẫn lệch
+       đúng với dữ liệu đó (bản lưu ở trình duyệt không ghi được...) thì thôi, không tải lại nữa. */
+    const mark = doctorId + "|" + after;
     try {
-      lastReload = Number(sessionStorage.getItem("homecare_reload_at")) || 0;
-      sessionStorage.setItem("homecare_reload_at", String(Date.now()));
+      if (sessionStorage.getItem("homecare_reload_for") === mark) {
+        return;
+      }
+      sessionStorage.setItem("homecare_reload_for", mark);
     } catch (error) {
       return;                       // trình duyệt chặn sessionStorage -> không tự tải lại
     }
-    if (Date.now() - lastReload > 10000) {
-      window.location.reload();
-    }
+    isPageReloading = true;
+    window.location.reload();
   });
 }
 
