@@ -122,8 +122,32 @@ function updateAddressFields() {
 
 
 /* ---------- 7. CHỌN NGÀY ---------- */
+// Lịch khám phải đặt trước ít nhất 1 ngày -> ô Hôm nay chỉ để xem, bấm vào thì hiện dòng nhắc này
+const TODAY_NOTE = "Lịch khám cần đặt trước ít nhất 1 ngày – vui lòng chọn từ ngày mai.";
+
+function clearTodayNote() {
+  if (document.getElementById("time-error").textContent === TODAY_NOTE) {
+    clearError(null, "time-error");
+  }
+}
+
 function renderDates(doctor) {
   dateOptions.innerHTML = "";
+
+  // Ô HÔM NAY đứng đầu dải ngày, được tô đậm để biết hôm nay là ngày nào (tính theo ngày giờ của máy,
+  // nên sang ngày mới thì ô tô đậm tự chuyển theo). Dùng class riêng "date-today", không có data-date
+  // -> không bao giờ trở thành ngày được chọn
+  const today = addDays(0);
+  const todayButton = document.createElement("button");
+  todayButton.type = "button";
+  todayButton.className = "date-today";
+  todayButton.title = "Hôm nay – lịch khám cần đặt trước ít nhất 1 ngày";
+  todayButton.setAttribute("aria-disabled", "true");
+  todayButton.innerHTML = `Hôm nay<strong>${today.getDate()}</strong>Tháng ${today.getMonth() + 1}`;
+  todayButton.addEventListener("click", function () {
+    showError(null, "time-error", TODAY_NOTE);
+  });
+  dateOptions.appendChild(todayButton);
 
   for (const date of getNextDays()) {
     // Tạo nút bằng createElement để gắn sự kiện trực tiếp
@@ -149,6 +173,7 @@ function renderDates(doctor) {
 function selectDate(dateKey) {
   selectedDate = dateKey;
   selectedTime = null;          // đổi ngày thì phải chọn lại giờ
+  clearTodayNote();             // đã chọn một ngày hợp lệ -> bỏ dòng nhắc của ô Hôm nay
 
   const buttons = dateOptions.querySelectorAll(".date-option");
   for (const button of buttons) {
@@ -310,6 +335,8 @@ function validateBooking() {
   if (selectedDate === null || selectedTime === null) {
     showError(null, "time-error", "Vui lòng chọn ngày và khung giờ khám");
     markError(dateOptions);
+  } else {
+    clearTodayNote();           // ngày giờ đã hợp lệ -> không để lại dòng nhắc của ô Hôm nay
   }
 
   if (patientName.value.trim().length < 2) {
@@ -561,6 +588,20 @@ function initBookingPage(doctor) {
   updateAddressFields();
   updateSummary();
   loadServerSlots();
+
+  // Trang để mở qua đêm: sang ngày mới thì vẽ lại dải ngày để ô Hôm nay chuyển sang ngày mới.
+  // Ngày giờ đang chọn nếu vẫn còn đặt được thì giữ nguyên, nếu đã thành "hôm nay" thì bỏ chọn
+  onDayChange(function () {
+    const keptDate = selectedDate;
+    const keptTime = selectedTime;
+    selectedDate = null;
+    selectedTime = null;
+    renderDates(bookingDoctor);
+    preselectDateTime(keptDate, keptTime);
+    renderSlots();
+    updateSummary();
+    loadServerSlots();
+  });
 }
 
 function showNoDoctorSelected() {

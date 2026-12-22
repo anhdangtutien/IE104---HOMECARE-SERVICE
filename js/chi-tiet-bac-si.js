@@ -221,7 +221,24 @@ function loadBookedSlots(doctor) {
 
 function fillSchedule(doctor) {
   const slots = getTimeSlots(doctor);
-  let html = "";
+
+  // Cột HÔM NAY đứng đầu, ô ngày được tô đậm để biết hôm nay là ngày nào (tính theo ngày giờ của máy,
+  // nên sang ngày mới thì ô tô đậm tự chuyển theo). Cột này không có khung giờ để bấm
+  // vì lịch khám phải đặt trước ít nhất 1 ngày
+  const today = addDays(0);
+  const todayText = String(today.getDate()).padStart(2, "0") + "/" + String(today.getMonth() + 1).padStart(2, "0");
+  let todaySlot = `<span class="slot off">Nghỉ</span>`;
+  if (isWorkingDay(doctor, today)) {
+    todaySlot = `<span class="slot off" title="Lịch khám cần đặt trước ít nhất 1 ngày">Đặt trước 1&nbsp;ngày</span>`;
+  }
+
+  let html = `
+      <div class="schedule-day today">
+        <div class="schedule-day-head" aria-current="date">
+          <strong>Hôm nay</strong>${todayText}
+        </div>
+        ${todaySlot}
+      </div>`;
 
   for (const date of getNextDays()) {
     const dateKey = toDateKey(date);
@@ -416,4 +433,12 @@ if (profileDoctor !== null && isDoctorUser === false && profileDoctor.draft !== 
 loadServerDoctors().then(function () {
   profileDoctor = findDoctor(profileParams.get("id"));
   startProfilePage();
+});
+
+// Trang để mở qua đêm: sang ngày mới thì vẽ lại bảng lịch để cột Hôm nay chuyển sang ngày mới
+onDayChange(function () {
+  if (profileDoctor !== null && document.getElementById("schedule-grid") !== null) {
+    fillSchedule(profileDoctor);
+    loadBookedSlots(profileDoctor);
+  }
 });

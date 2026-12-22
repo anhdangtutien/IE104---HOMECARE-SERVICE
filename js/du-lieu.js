@@ -409,6 +409,26 @@ function getNextDays() {
   return days;
 }
 
+/* Ô "Hôm nay" và 7 ngày tới được tính theo ngày giờ của máy mỗi lần vẽ lịch.
+   Nếu trang vẫn đang mở lúc sang ngày mới (để tab qua đêm) thì gọi lại hàm vẽ lịch (redraw),
+   để ô "Hôm nay" tự chuyển sang ngày mới mà không cần tải lại trang.
+   Kiểm tra 30 giây 1 lần, và kiểm tra ngay khi quay lại tab / mở lại máy / bấm nút Back. */
+function onDayChange(redraw) {
+  let shownDay = toDateKey(new Date());
+
+  function check() {
+    const today = toDateKey(new Date());
+    if (today !== shownDay) {
+      shownDay = today;
+      redraw();
+    }
+  }
+
+  setInterval(check, 30000);
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pageshow", check);
+}
+
 // Bác sĩ có làm việc vào ngày này không?
 function isWorkingDay(doctor, date) {
   return doctor.workDays.includes(date.getDay());
