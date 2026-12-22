@@ -126,18 +126,15 @@
   color: var(--text);
 }
 
-/* Ô HÔM NAY: tô đậm để biết hôm nay là ngày nào. Chỉ để xem, không chọn được
-   vì lịch khám phải đặt trước ít nhất 1 ngày (js/dat-lich.js hiện dòng nhắc khi bấm vào) */
+/* Ô HÔM NAY: trông như các ô ngày khác, chỉ có chữ "Hôm nay" màu xanh để biết hôm nay là ngày nào
+   (không tô nền, để khỏi lẫn với ô ngày đang chọn). Chỉ để xem, không chọn được vì lịch khám
+   phải đặt trước ít nhất 1 ngày (js/dat-lich.js hiện dòng nhắc khi bấm vào) */
 .date-today {
-  border-color: var(--primary-dark);
-  background-color: var(--primary-dark);
-  font-weight: 700;
-  color: var(--white);
   cursor: default;
 }
 
-.date-today strong {
-  color: var(--white);
+.date-today-label {
+  color: var(--primary);
 }
 
 .date-option:hover:not(:disabled) {
