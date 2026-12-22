@@ -193,9 +193,9 @@ function renderPayDetail() {
     // AI prompt: "Tích hợp cổng thanh toán ở chế độ test (sandbox)"
     payDetail.innerHTML = `
       <div>
-        <p><i class="fa-solid fa-circle-info"></i>
-           Sau khi xác nhận, bạn được chuyển sang <strong>cổng VNPay (môi trường thử nghiệm)</strong>
-           để thanh toán <strong>${total}</strong>. Không trừ tiền thật.</p>
+        <p class="pay-note"><i class="fa-solid fa-circle-info"></i>
+           <span>Sau khi xác nhận, bạn được chuyển sang <strong>cổng VNPay (môi trường thử nghiệm)</strong>
+           để thanh toán <strong>${total}</strong>. Không trừ tiền thật.</span></p>
         <div class="test-card">
           <strong>Thẻ test của VNPay:</strong> ngân hàng NCB · số thẻ <code>9704198526191432198</code> ·
           tên <code>NGUYEN VAN A</code> · ngày phát hành <code>07/15</code> · OTP <code>123456</code>
@@ -203,9 +203,9 @@ function renderPayDetail() {
       </div>`;
   } else {
     payDetail.innerHTML = `
-      <p><i class="fa-solid fa-circle-info"></i>
-         Vui lòng chuẩn bị <strong>${total}</strong> để thanh toán cho bác sĩ sau khi khám xong.
-         Bác sĩ sẽ gửi hóa đơn điện tử qua SMS.</p>`;
+      <p class="pay-note"><i class="fa-solid fa-circle-info"></i>
+         <span>Vui lòng chuẩn bị <strong>${total}</strong> để thanh toán cho bác sĩ sau khi khám xong.
+         Bác sĩ sẽ gửi hóa đơn điện tử qua SMS.</span></p>`;
   }
 }
 
