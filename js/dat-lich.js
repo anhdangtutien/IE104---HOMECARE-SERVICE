@@ -336,7 +336,8 @@ function validateBooking() {
       showError(patientWard, "patient-ward-error", "Vui lòng chọn phường");
       markError(patientWard);
     }
-    if (patientAddress.value.trim().length < 5) {
+    // Số nhà, tên đường: điền gì cũng được (mỗi nơi ghi địa chỉ một kiểu), chỉ không được để trống
+    if (patientAddress.value.trim() === "") {
       showError(patientAddress, "patient-address-error", "Vui lòng nhập số nhà, tên đường");
       markError(patientAddress);
     }
