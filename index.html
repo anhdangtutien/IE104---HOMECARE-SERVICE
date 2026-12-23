@@ -43,10 +43,14 @@
 
         <!-- Cột trái: chữ + ô tìm kiếm -->
         <div class="hero-text">
-          <!-- AI prompt: "Tiêu đề banner: chữ 'nhà' bị rớt xuống dòng riêng, sửa lại cách ngắt dòng" –
-               bỏ <br>, dùng &nbsp; (dấu cách không ngắt dòng) giữ các cụm "sức khỏe", "tại nhà", "gia đình bạn"
-               luôn đi liền nhau, CSS text-wrap: balance chia các dòng dài gần bằng nhau -->
-          <h1>Chăm sóc sức&nbsp;khỏe tại&nbsp;nhà cho cả gia&nbsp;đình&nbsp;bạn</h1>
+          <!-- AI prompt: "Tiêu đề banner ngắt thành 2 dòng: 'Chăm sóc sức khỏe tại nhà' / 'cho cả gia đình bạn',
+               ảnh đội ngũ bác sĩ lớn hơn, cân lại cỡ chữ và cỡ ảnh" –
+               <br> ngắt đúng sau chữ "nhà"; cỡ chữ tự tính theo bề rộng cột (khung .hero-title, xem css/home.css)
+               nên dòng đầu luôn nằm gọn trên 1 dòng. Điện thoại: ẩn <br>, chữ tự ngắt 3 dòng như trước,
+               &nbsp; (dấu cách không ngắt dòng) giữ các cụm "sức khỏe", "tại nhà", "gia đình bạn" đi liền nhau -->
+          <div class="hero-title">
+            <h1>Chăm sóc sức&nbsp;khỏe tại&nbsp;nhà <br>cho cả gia&nbsp;đình&nbsp;bạn</h1>
+          </div>
 
           <!-- AI prompt: "Ô tìm kiếm: hiển thị danh sách gợi ý xổ xuống khi nhập" –
                danh sách #search-suggestions do js/home.js tạo khi người dùng gõ -->
