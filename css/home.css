@@ -322,12 +322,7 @@
   gap: 24px;
 }
 
-/* Thẻ xếp nội dung theo cột (flex). Các thẻ cùng hàng luôn cao bằng nhau, nên khi chuyên khoa của một
-   bác sĩ dài phải xuống 2 dòng thì các thẻ còn lại dư ra 1 dòng: phần dư đó được dồn lên trên dòng
-   "lượt khám" (margin-top: auto bên dưới) -> dòng "lượt khám" và nút "Đặt lịch" của cả hàng thẳng hàng nhau. */
 .doctor-card {
-  display: flex;
-  flex-direction: column;
   padding: 28px 20px;
   background-color: var(--white);
   border-radius: var(--radius-lg);
@@ -351,7 +346,6 @@
 }
 
 .doctor-visits {
-  margin-top: auto;            /* nhận hết phần dư của thẻ -> dòng này và nút bên dưới nằm sát đáy thẻ */
   margin-bottom: 18px;
   font-size: 14px;
   font-weight: 600;
@@ -361,11 +355,6 @@
 .doctor-visits i {
   margin-right: 4px;
   color: var(--primary);
-}
-
-/* Trong flex xếp cột, phần tử con mặc định bị kéo rộng hết thẻ -> giữ nút rộng vừa chữ và nằm giữa */
-.doctor-card .btn {
-  align-self: center;
 }
 
 /* --- Danh sách bác sĩ trượt xuống ---
