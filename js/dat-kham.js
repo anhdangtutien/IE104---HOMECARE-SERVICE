@@ -38,7 +38,7 @@ const doctors = [
     name: "BS. Trần Lê Trung D",
     letter: "D",
     type: "bac-si",
-    specialty: "Cơ xương khớp & Phục hồi chức năng",
+    specialty: "Cơ xương khớp",
     rating: 4.8,
     visits: 94,
     treats: "Thoát vị đĩa đệm, đau thần kinh tọa, tập vận động sau tai biến",

@@ -30,7 +30,7 @@ const doctorData = [
   },
   {
     id: 2, name: "BS. Trần Lê Trung D", letter: "D", type: "bac-si",
-    specialty: "Cơ xương khớp & Phục hồi chức năng", rating: 4.8, visits: 94, experience: 9,
+    specialty: "Cơ xương khớp", rating: 4.8, visits: 94, experience: 9,
     workplace: "Bệnh viện Chấn thương Chỉnh hình TP.HCM",
     treats: "Thoát vị đĩa đệm, Đau thần kinh tọa, Tập vận động sau tai biến",
     workDays: [2, 4, 6], startTime: "07:30", endTime: "18:30",
