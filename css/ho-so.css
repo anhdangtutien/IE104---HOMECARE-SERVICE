@@ -151,10 +151,13 @@
   background-color: var(--white);
 }
 
+/* Vùng chữ của ô (số liệu + nhãn). container-type: để cỡ chữ của số liệu tính được theo bề rộng thật
+   của vùng này (đơn vị cqw, 100cqw = bề rộng vùng chữ) */
 .stat-card > div {
   min-width: 0;
   flex: 1;
   padding-bottom: 1px;
+  container-type: inline-size;
 }
 
 /* Ô thống kê bấm được (Lịch sắp tới, Đã hoàn thành, Chờ xác nhận): bấm để mở danh sách lịch hẹn tương ứng.
@@ -188,23 +191,20 @@
   color: var(--primary);
 }
 
-/* Số liệu luôn nằm trên 1 dòng (không ngắt "570.000" và "đ" thành 2 dòng) */
+/* Số liệu luôn nằm trên 1 dòng (không ngắt "570.000" và "đ" thành 2 dòng).
+   Cỡ chữ chuẩn là 22px. Số dài (số tiền như "630.000đ", "1.250.000đ") thì chữ tự nhỏ lại cho vừa vùng chữ,
+   không lấn ra sát mép phải của ô: mỗi ký tự rộng nhiều nhất khoảng 0.67 lần cỡ chữ, nên cỡ chữ lớn nhất
+   còn vừa = bề rộng vùng chữ (100cqw) / (số ký tự × 0.67). Số ký tự do js/ho-so.js ghi vào biến --chars.
+   Chiều cao dòng giữ cố định 26.4px (= 22px × 1.2) để ô không đổi chiều cao khi chữ nhỏ lại.
+   Trình duyệt quá cũ không hiểu đơn vị cqw thì bỏ qua dòng font-size thứ hai và dùng 22px. */
 .stat-card strong {
   display: block;
   font-size: 22px;
+  font-size: min(22px, calc(100cqw / (var(--chars, 1) * 0.67)));
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 26.4px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* Số tiền dài (từ 1 triệu trở lên) -> chữ nhỏ dần để vẫn nằm gọn trong ô (js/ho-so.js thêm class) */
-.stat-card strong.stat-value-long {
-  font-size: 18px;
-}
-
-.stat-card strong.stat-value-xlong {
-  font-size: 15px;
 }
 
 .stat-card small {
