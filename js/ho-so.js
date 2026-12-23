@@ -400,17 +400,12 @@ accountMenu.addEventListener("click", function (event) {
 /* 1 ô thống kê. filter (không bắt buộc) = tab lọc của danh sách lịch hẹn ứng với ô này:
    có filter thì ô là 1 link, bấm vào sẽ mở khung lịch hẹn và chọn sẵn tab đó (xem sự kiện click bên dưới). */
 function statCard(icon, value, label, filter) {
-  // Số dài thì chữ nhỏ lại cho vừa ô: "1.250.000đ" (9–10 ký tự), "12.500.000đ" (từ 11 ký tự)
-  const length = String(value).length;
-  let valueClass = "";
-  if (length >= 11) {
-    valueClass = ' class="stat-value-xlong"';
-  } else if (length >= 9) {
-    valueClass = ' class="stat-value-long"';
-  }
+  // Ghi số ký tự của số liệu vào biến CSS --chars. css/ho-so.css dựa vào đó tự thu nhỏ cỡ chữ của số dài
+  // (số tiền như "630.000đ", "1.250.000đ") để số luôn nằm gọn trong ô, không lấn ra sát mép phải
+  const chars = String(value).length;
   const inside = `
       <span class="stat-icon"><i class="${icon}"></i></span>
-      <div><strong${valueClass}>${value}</strong><small>${label}</small></div>`;
+      <div><strong style="--chars: ${chars}">${value}</strong><small>${label}</small></div>`;
 
   if (filter === undefined) {
     return `
