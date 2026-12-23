@@ -14,6 +14,8 @@
    6. Tài khoản BÁC SĨ có khu làm việc riêng (theo Figma): header chỉ gồm
       Lịch hẹn bệnh nhân / Lịch làm việc / Hồ sơ hành nghề, footer rút gọn,
       và không vào các trang dành cho khách hàng (tự chuyển về khu làm việc)
+   7. Dòng chữ ở thanh trên cùng: các câu tự luân phiên, cứ 5 giây câu sau
+      trượt ngang sang trái thay câu trước (setInterval + classList)
    ========================================================= */
 
 
@@ -198,11 +200,26 @@
     return html;
   }
 
+  // --- Dòng chữ ở thanh trên cùng: các câu tự luân phiên (câu 1 -> câu 2 -> câu 3 -> quay lại câu 1),
+  // câu sau trượt ngang từ phải sang trái thay câu trước. Muốn đổi nội dung, thêm hay bớt câu
+  // thì chỉ cần sửa mảng này. Phần đổi câu nằm ở mục 6 cuối file, hiệu ứng trượt ở css/layout.css.
+  const topbarMessages = [
+    "Chào mừng bạn đến với HomeCare – Chăm sóc sức khỏe tại nhà",
+    "Bác sĩ, điều dưỡng đến tận nhà – Đúng giờ hẹn, minh bạch chi phí",
+    "Hotline 1900 1234 hỗ trợ 24/7 – Phục vụ toàn TP. Thủ Đức"
+  ];
+  let topbarMessagesHTML = "";
+  for (let i = 0; i < topbarMessages.length; i++) {
+    // Câu đầu tiên có sẵn class is-current để hiện ngay khi vừa mở trang
+    const currentClass = i === 0 ? " is-current" : "";
+    topbarMessagesHTML += `<span class="topbar-message${currentClass}">${topbarMessages[i]}</span>`;
+  }
+
   // --- Header: gồm 2 phần liền nhau là topbar (cuộn đi) và header (dính đầu trang) ---
   const headerHTML = `
     <div class="topbar">
       <div class="container topbar-inner">
-        <p class="topbar-welcome">Chào mừng bạn đến với HomeCare – chăm sóc sức khỏe tại nhà</p>
+        <p class="topbar-welcome">${topbarMessagesHTML}</p>
         ${accountButtonHTML}
       </div>
     </div>
@@ -399,6 +416,43 @@
         alert("Chức năng này đang được phát triển!");
       }
     });
+  }
+
+
+  /* ---------- 6. DÒNG CHỮ LUÂN PHIÊN Ở THANH TRÊN CÙNG ----------
+     Cứ 5 giây đổi sang câu kế tiếp bằng cách đổi class, hết câu cuối
+     thì quay lại câu đầu (hiệu ứng trượt viết ở css/layout.css):
+       is-current   : câu đang hiện
+       is-leaving   : câu vừa hết lượt, đang trượt ra bên trái
+       (không class): câu đứng chờ ngoài khung, bên phải               */
+  const topbarWelcome = document.querySelector(".topbar-welcome");
+  const topbarMessageItems = document.querySelectorAll(".topbar-message");
+  const TOPBAR_MESSAGE_TIME = 5000;     // mỗi câu hiện 5 giây (gồm cả 0.6 giây trượt vào)
+  let topbarMessageIndex = 0;           // vị trí của câu đang hiện trong danh sách
+
+  function showNextTopbarMessage() {
+    // Đang rê chuột vào dòng chữ (người dùng đang đọc) hoặc đang ở tab khác -> giữ nguyên câu hiện tại
+    if (topbarWelcome.matches(":hover") || document.hidden) {
+      return;
+    }
+
+    const currentMessage = topbarMessageItems[topbarMessageIndex];
+    topbarMessageIndex = (topbarMessageIndex + 1) % topbarMessageItems.length;     // hết câu cuối -> về câu đầu
+    const nextMessage = topbarMessageItems[topbarMessageIndex];
+
+    // Câu sắp hiện có thể còn nằm bên trái (đã trượt ra ở vòng trước): gỡ is-leaving để nó về chỗ chờ bên phải.
+    // Đọc offsetWidth để trình duyệt áp dụng vị trí chờ ngay lúc này; thiếu dòng đó câu sẽ trượt vào từ bên trái.
+    nextMessage.classList.remove("is-leaving");
+    void nextMessage.offsetWidth;
+
+    currentMessage.classList.remove("is-current");
+    currentMessage.classList.add("is-leaving");
+    nextMessage.classList.add("is-current");
+  }
+
+  // Trang không có header (đăng nhập, đăng ký) hoặc chỉ có 1 câu thì không có gì để đổi
+  if (topbarMessageItems.length > 1) {
+    setInterval(showNextTopbarMessage, TOPBAR_MESSAGE_TIME);
   }
 
 })();
