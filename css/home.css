@@ -10,27 +10,46 @@
   padding: 64px 0;
 }
 
-/* Chia 2 cột: chữ bên trái, ảnh bên phải */
+/* Chia 2 cột: chữ bên trái, ảnh bên phải.
+   AI prompt: "Ảnh đội ngũ bác sĩ lớn hơn, tiêu đề ngắt thành 2 dòng, cân lại cỡ ảnh và cỡ chữ" –
+   cột ảnh rộng hơn cột chữ một chút (53% / 47%); tiêu đề 2 dòng thấp hơn trước nên ảnh và chữ cân nhau hơn. */
 .hero-inner {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: 32px;
 }
 
-.hero-text,
+.hero-text {
+  flex: 47;                    /* 47 phần bề rộng cho cột chữ... */
+  min-width: 0;
+}
+
 .hero-image {
-  flex: 1;                     /* 2 cột rộng bằng nhau */
+  flex: 53;                    /* ...53 phần cho cột ảnh */
+  min-width: 0;
+  /* Ảnh trang trí: không bôi đen được, và khi bấm vào khoảng trống quanh ảnh thì con trỏ văn bản
+     (chế độ duyệt bằng con trỏ - phím F7 của trình duyệt) không nhảy vào cạnh ảnh */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Khung bọc tiêu đề làm "mốc đo" bề rộng cột chữ cho đơn vị cqw bên dưới (1cqw = 1% bề rộng khung này) */
+.hero-title {
+  container-type: inline-size;
 }
 
 .hero h1 {
   margin-bottom: 28px;
-  font-size: 44px;
+  /* Dòng đầu "Chăm sóc sức khỏe tại nhà" dài gấp khoảng 13.55 lần cỡ chữ. Lấy bề rộng cột chia 13.9
+     (dư ra ~2.5%) thì dòng đầu luôn vừa 1 dòng -> tiêu đề luôn đúng 2 dòng; cột đủ rộng thì dừng ở 38px.
+     Dòng font-size thứ nhất dành cho trình duyệt cũ chưa hiểu đơn vị cqw. */
+  font-size: 38px;
+  font-size: min(38px, calc(100cqw / 13.9));
   font-weight: 800;
   line-height: 1.25;
   color: var(--primary-dark);
-  /* AI prompt: "Tiêu đề banner bị rớt chữ 'nhà' xuống dòng riêng, sửa cách ngắt dòng".
-     text-wrap: balance -> trình duyệt chia các dòng dài gần bằng nhau, không để 1 chữ lẻ loi.
-     Kết hợp &nbsp; trong HTML ("tại&nbsp;nhà") để 2 chữ này luôn đi cùng nhau. */
+  /* text-wrap: balance -> khi phải tự ngắt dòng (điện thoại) thì các dòng dài gần bằng nhau,
+     không để 1 chữ lẻ loi. Kết hợp &nbsp; trong HTML ("tại&nbsp;nhà") để 2 chữ này luôn đi cùng nhau. */
   text-wrap: balance;
 }
 
@@ -303,7 +322,12 @@
   gap: 24px;
 }
 
+/* Thẻ xếp nội dung theo cột (flex). Các thẻ cùng hàng luôn cao bằng nhau, nên khi chuyên khoa của một
+   bác sĩ dài phải xuống 2 dòng thì các thẻ còn lại dư ra 1 dòng: phần dư đó được dồn lên trên dòng
+   "lượt khám" (margin-top: auto bên dưới) -> dòng "lượt khám" và nút "Đặt lịch" của cả hàng thẳng hàng nhau. */
 .doctor-card {
+  display: flex;
+  flex-direction: column;
   padding: 28px 20px;
   background-color: var(--white);
   border-radius: var(--radius-lg);
@@ -327,6 +351,7 @@
 }
 
 .doctor-visits {
+  margin-top: auto;            /* nhận hết phần dư của thẻ -> dòng này và nút bên dưới nằm sát đáy thẻ */
   margin-bottom: 18px;
   font-size: 14px;
   font-weight: 600;
@@ -336,6 +361,11 @@
 .doctor-visits i {
   margin-right: 4px;
   color: var(--primary);
+}
+
+/* Trong flex xếp cột, phần tử con mặc định bị kéo rộng hết thẻ -> giữ nút rộng vừa chữ và nằm giữa */
+.doctor-card .btn {
+  align-self: center;
 }
 
 /* --- Danh sách bác sĩ trượt xuống ---
@@ -424,11 +454,21 @@
 
 /* =============== 5. RESPONSIVE =============== */
 
+/* Cửa sổ máy tính hẹp: chia đôi 2 cột như trước để ô tìm kiếm không bị chật
+   (chữ gợi ý "Tìm bác sĩ, dịch vụ, gói chăm sóc..." không bị cắt) */
+@media (max-width: 1100px) {
+  .hero-text,
+  .hero-image {
+    flex: 1;
+  }
+}
+
 /* Máy tính bảng */
 @media (max-width: 992px) {
   .hero-inner {
     flex-direction: column;    /* 2 cột -> xếp chồng lên nhau */
     align-items: stretch;      /* mỗi phần rộng bằng khung */
+    gap: 40px;                 /* chữ ở trên, ảnh ở dưới: giữ khoảng cách 40px như trước */
   }
 
   .hero h1 {
@@ -453,6 +493,12 @@
 
   .hero h1 {
     font-size: 28px;
+  }
+
+  /* Màn hình hẹp không đủ chỗ cho "Chăm sóc sức khỏe tại nhà" trên 1 dòng -> bỏ chỗ ngắt cố định,
+     để chữ tự ngắt thành 3 dòng cân nhau (text-wrap: balance) */
+  .hero h1 br {
+    display: none;
   }
 
   .suggestion-type {

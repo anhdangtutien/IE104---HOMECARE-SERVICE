@@ -39,7 +39,7 @@
 }
 
 /* Dòng chữ bên trái thanh trên cùng: các câu luân phiên nhau, câu sau trượt ngang sang trái thay câu trước.
-   js/layout.js tạo mỗi câu một thẻ .topbar-message và cứ 5 giây đổi class một lần (mục 6 của file đó).
+   js/layout.js tạo mỗi câu một thẻ .topbar-message và cứ 3 giây đổi class một lần (mục 6 của file đó).
    - display: grid + grid-area 1 / 1: mọi câu xếp chồng vào cùng một ô, nên khung luôn rộng bằng câu dài nhất
      và cao bằng câu cao nhất -> đổi câu không làm xê dịch nút tài khoản, không đổi chiều cao thanh.
    - overflow: che câu đang đứng chờ / đang trượt ở ngoài khung. Dùng clip (hidden là cho trình duyệt cũ):
