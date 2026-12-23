@@ -14,7 +14,7 @@
    6. Tài khoản BÁC SĨ có khu làm việc riêng (theo Figma): header chỉ gồm
       Lịch hẹn bệnh nhân / Lịch làm việc / Hồ sơ hành nghề, footer rút gọn,
       và không vào các trang dành cho khách hàng (tự chuyển về khu làm việc)
-   7. Dòng chữ ở thanh trên cùng: các câu tự luân phiên, cứ 5 giây câu sau
+   7. Dòng chữ ở thanh trên cùng: các câu tự luân phiên, cứ 3 giây câu sau
       trượt ngang sang trái thay câu trước (setInterval + classList)
    ========================================================= */
 
@@ -420,14 +420,14 @@
 
 
   /* ---------- 6. DÒNG CHỮ LUÂN PHIÊN Ở THANH TRÊN CÙNG ----------
-     Cứ 5 giây đổi sang câu kế tiếp bằng cách đổi class, hết câu cuối
+     Cứ 3 giây đổi sang câu kế tiếp bằng cách đổi class, hết câu cuối
      thì quay lại câu đầu (hiệu ứng trượt viết ở css/layout.css):
        is-current   : câu đang hiện
        is-leaving   : câu vừa hết lượt, đang trượt ra bên trái
        (không class): câu đứng chờ ngoài khung, bên phải               */
   const topbarWelcome = document.querySelector(".topbar-welcome");
   const topbarMessageItems = document.querySelectorAll(".topbar-message");
-  const TOPBAR_MESSAGE_TIME = 5000;     // mỗi câu hiện 5 giây (gồm cả 0.6 giây trượt vào)
+  const TOPBAR_MESSAGE_TIME = 3000;     // mỗi câu hiện 3 giây (gồm cả 0.6 giây trượt vào)
   let topbarMessageIndex = 0;           // vị trí của câu đang hiện trong danh sách
 
   function showNextTopbarMessage() {
