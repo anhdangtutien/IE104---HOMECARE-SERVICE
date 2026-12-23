@@ -38,8 +38,68 @@
   padding-bottom: 8px;
 }
 
+/* Dòng chữ bên trái thanh trên cùng: các câu luân phiên nhau, câu sau trượt ngang sang trái thay câu trước.
+   js/layout.js tạo mỗi câu một thẻ .topbar-message và cứ 5 giây đổi class một lần (mục 6 của file đó).
+   - display: grid + grid-area 1 / 1: mọi câu xếp chồng vào cùng một ô, nên khung luôn rộng bằng câu dài nhất
+     và cao bằng câu cao nhất -> đổi câu không làm xê dịch nút tài khoản, không đổi chiều cao thanh.
+   - overflow: che câu đang đứng chờ / đang trượt ở ngoài khung. Dùng clip (hidden là cho trình duyệt cũ):
+     che giống hidden nhưng khung không thể bị cuộn ngang, VD khi bôi đen chữ rồi kéo chuột sang phải.
+   - padding 4px + margin -4px: nới vùng che ra 4px về mọi phía mà không đổi bố cục, để dấu của chữ hoa
+     như "Ổ", "Ễ" (cao hơn dòng chữ) và nét móc của chữ "ư", "ơ" ở cuối câu không bị cắt mất. */
 .topbar-welcome {
+  display: grid;
+  overflow: hidden;
+  overflow: clip;
+  margin: -4px;
+  padding: 4px;
   color: var(--text-light);
+}
+
+/* Mỗi câu ở 1 trong 3 trạng thái:
+   - chưa tới lượt (không có class): đứng chờ ngoài khung, bên phải, và ẩn hẳn (visibility: hidden)
+     -> trình đọc màn hình và Ctrl+F chỉ thấy câu đang hiện
+   - .is-current: câu đang hiện, trượt từ chỗ chờ vào đúng vị trí
+   - .is-leaving: câu vừa hết lượt, trượt ra khỏi khung về bên trái, trượt xong mới ẩn
+   Hai câu trượt cùng lúc, cùng quãng đường (bề rộng khung + 40px) nên luôn cách nhau 40px, không dính chữ.
+   Dịch chuyển bằng left chứ không dùng transform: với transform, trình duyệt vẽ chữ theo kiểu khác
+   nên dòng này sẽ nhạt hơn các chữ còn lại trên trang (thấy rõ trên màn hình Windows thường). */
+.topbar-message {
+  position: relative;
+  left: calc(100% + 40px);
+  grid-area: 1 / 1;
+  align-self: center;            /* màn hình hẹp: câu ngắn (1 dòng) nằm giữa khung cao 2 dòng */
+  text-wrap: balance;            /* màn hình hẹp: câu phải xuống dòng thì chia 2 dòng gần bằng nhau */
+  visibility: hidden;
+}
+
+.topbar-message.is-current {
+  left: 0;
+  visibility: visible;
+  transition: left 0.6s ease-in-out;
+}
+
+.topbar-message.is-leaving {
+  left: calc(-100% - 40px);
+  transition: left 0.6s ease-in-out, visibility 0s 0.6s;       /* 0s 0.6s: trượt xong mới ẩn */
+}
+
+/* Người dùng đã tắt hiệu ứng chuyển động trong máy -> các câu vẫn luân phiên nhưng không trượt:
+   câu cũ mờ dần đi (0.3 giây) rồi câu mới hiện dần lên tại chỗ (0.3 giây), không lúc nào 2 câu đè lên nhau. */
+@media (prefers-reduced-motion: reduce) {
+  .topbar-message {
+    left: 0;
+    opacity: 0;
+  }
+
+  .topbar-message.is-current {
+    opacity: 1;
+    transition: opacity 0.3s ease-in-out 0.3s;
+  }
+
+  .topbar-message.is-leaving {
+    left: 0;
+    transition: opacity 0.3s ease-in-out, visibility 0s 0.3s;
+  }
 }
 
 /* Đã đăng nhập: nút bánh răng (cài đặt) + nút "Hồ sơ cá nhân" nằm cạnh nhau (theo Figma) */
