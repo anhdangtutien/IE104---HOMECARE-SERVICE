@@ -337,7 +337,7 @@
 }
 
 .login-notice::before {
-  content: "05a";                 /* icon "i" của Font Awesome */
+  content: "\f05a";                 /* icon "i" của Font Awesome */
   font-family: "Font Awesome 6 Free";
   font-weight: 900;
 }
