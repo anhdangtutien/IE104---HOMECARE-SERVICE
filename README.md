@@ -382,6 +382,8 @@ Header/footer **không viết trong HTML của từng trang**. Mỗi trang chỉ
 
 Trang Đăng nhập theo thiết kế **không có** header/footer. Nút "Tài khoản" ở topbar tự đổi thành tên người dùng sau khi đăng nhập. Menu dùng mảng `menuItems` ở đầu `layout.js`, muốn thêm hoặc sửa mục chỉ cần sửa mảng này.
 
+**Dòng chữ ở topbar** gồm 3 câu tự luân phiên: cứ 5 giây câu sau trượt ngang sang trái thay câu trước, hết câu cuối thì quay lại câu đầu (rê chuột vào thì giữ nguyên câu đang đọc; máy đã tắt hiệu ứng chuyển động thì câu đổi bằng cách mờ dần). Nội dung nằm trong mảng `topbarMessages` của `layout.js`, muốn sửa, thêm hoặc bớt câu chỉ cần sửa mảng này; phần đổi câu dùng `setInterval` + `classList` (mục 6 của `layout.js`), hiệu ứng trượt là `transition` trong `css/layout.css`.
+
 **Tô sáng mục menu bằng `data-page`** trên thẻ `<body>`:
 
 | `data-page` | Mục được tô sáng |
