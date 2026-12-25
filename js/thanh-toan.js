@@ -99,6 +99,9 @@ function calculateMoney() {
 
   if (appliedPromo === "HOMECARE10") {
     discount = Math.min(Math.round(pendingBooking.servicePrice * 0.1), 50000);
+  } else if (appliedPromo === "THAYLUANDEPTRAI") {
+    // Giảm đúng 10% phí dịch vụ, không giới hạn số tiền giảm
+    discount = Math.round(pendingBooking.servicePrice * 0.1);
   } else if (appliedPromo === "GIAM50K") {
     discount = 50000;
   }
@@ -243,6 +246,9 @@ promoButton.addEventListener("click", function () {
   if (code === "HOMECARE10") {
     appliedPromo = code;
     showPromoMessage("Đã áp dụng mã HOMECARE10: giảm 10% phí dịch vụ", true);
+  } else if (code === "THAYLUANDEPTRAI") {
+    appliedPromo = code;
+    showPromoMessage("Đã áp dụng mã THAYLUANDEPTRAI: giảm 10% phí dịch vụ", true);
   } else if (code === "GIAM50K") {
     if (subtotal < 300000) {
       appliedPromo = null;
