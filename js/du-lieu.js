@@ -400,13 +400,28 @@ function formatDate(dateKey) {
   return WEEKDAY_NAMES[date.getDay()] + ", " + day + "/" + month + "/" + date.getFullYear();
 }
 
-// Lấy 7 ngày tới, bắt đầu từ NGÀY MAI (phải đặt trước ít nhất 1 ngày)
+// Các ngày đặt lịch được: HÔM NAY và 7 ngày tới
 function getNextDays() {
   const days = [];
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 0; i <= 7; i++) {
     days.push(addDays(i));
   }
   return days;
+}
+
+// Lịch khám phải đặt trước ít nhất bao nhiêu giờ (giống MIN_LEAD_HOURS trong api/bookings.js)
+const MIN_LEAD_HOURS = 3;
+
+// Khung giờ này còn cách hiện tại dưới 3 giờ (hoặc đã qua) -> không đặt được nữa
+function isTooSoon(dateKey, time) {
+  const start = fromDateKey(dateKey);
+  start.setMinutes(toMinutes(time));
+  return start.getTime() - Date.now() < MIN_LEAD_HOURS * 60 * 60 * 1000;
+}
+
+// Mọi khung giờ của ngày này đều đã quá hạn đặt trước (VD: mở trang vào buổi tối thì hôm nay hết giờ đặt)
+function isDayTooLate(doctor, dateKey) {
+  return getTimeSlots(doctor).every(function (time) { return isTooSoon(dateKey, time); });
 }
 
 /* Ô "Hôm nay" và 7 ngày tới được tính theo ngày giờ của máy mỗi lần vẽ lịch.
