@@ -122,32 +122,10 @@ function updateAddressFields() {
 
 
 /* ---------- 7. CHỌN NGÀY ---------- */
-// Lịch khám phải đặt trước ít nhất 1 ngày -> ô Hôm nay chỉ để xem, bấm vào thì hiện dòng nhắc này
-const TODAY_NOTE = "Lịch khám cần đặt trước ít nhất 1 ngày – vui lòng chọn từ ngày mai.";
-
-function clearTodayNote() {
-  if (document.getElementById("time-error").textContent === TODAY_NOTE) {
-    clearError(null, "time-error");
-  }
-}
-
+// Dải ngày gồm HÔM NAY và 7 ngày tới, tính theo ngày giờ của máy
 function renderDates(doctor) {
   dateOptions.innerHTML = "";
-
-  // Ô HÔM NAY đứng đầu dải ngày: trông như các ô ngày khác, chỉ có chữ "Hôm nay" màu xanh để biết
-  // hôm nay là ngày nào (tính theo ngày giờ của máy, nên sang ngày mới thì ô này tự chuyển theo).
-  // Dùng class riêng "date-today", không có data-date -> không bao giờ trở thành ngày được chọn
-  const today = addDays(0);
-  const todayButton = document.createElement("button");
-  todayButton.type = "button";
-  todayButton.className = "date-today";
-  todayButton.title = "Hôm nay – lịch khám cần đặt trước ít nhất 1 ngày";
-  todayButton.setAttribute("aria-disabled", "true");
-  todayButton.innerHTML = `<span class="date-today-label">Hôm nay</span><strong>${today.getDate()}</strong>Tháng ${today.getMonth() + 1}`;
-  todayButton.addEventListener("click", function () {
-    showError(null, "time-error", TODAY_NOTE);
-  });
-  dateOptions.appendChild(todayButton);
+  const todayKey = toDateKey(new Date());
 
   for (const date of getNextDays()) {
     // Tạo nút bằng createElement để gắn sự kiện trực tiếp
@@ -155,11 +133,16 @@ function renderDates(doctor) {
     button.type = "button";
     button.className = "date-option";
     button.dataset.date = toDateKey(date);
-    button.innerHTML = `${WEEKDAY_NAMES[date.getDay()]}<strong>${date.getDate()}</strong>Tháng ${date.getMonth() + 1}`;
+    const isToday = button.dataset.date === todayKey;
+    const dayName = isToday ? `<span class="date-today-label">Hôm nay</span>` : WEEKDAY_NAMES[date.getDay()];
+    button.innerHTML = `${dayName}<strong>${date.getDate()}</strong>Tháng ${date.getMonth() + 1}`;
 
     if (isWorkingDay(doctor, date) === false) {
       button.disabled = true;
       button.title = "Bác sĩ nghỉ ngày này";
+    } else if (isDayTooLate(doctor, button.dataset.date)) {
+      button.disabled = true;
+      button.title = "Hôm nay đã hết giờ nhận đặt lịch (cần đặt trước ít nhất " + MIN_LEAD_HOURS + " giờ)";
     }
 
     button.addEventListener("click", function () {
@@ -173,7 +156,6 @@ function renderDates(doctor) {
 function selectDate(dateKey) {
   selectedDate = dateKey;
   selectedTime = null;          // đổi ngày thì phải chọn lại giờ
-  clearTodayNote();             // đã chọn một ngày hợp lệ -> bỏ dòng nhắc của ô Hôm nay
 
   const buttons = dateOptions.querySelectorAll(".date-option");
   for (const button of buttons) {
@@ -206,6 +188,9 @@ function renderSlots() {
     if (isSlotBooked(bookingDoctor, selectedDate, index) || isServerBooked(selectedDate, time)) {
       button.disabled = true;
       button.title = "Đã có người đặt";
+    } else if (isTooSoon(selectedDate, time)) {
+      button.disabled = true;
+      button.title = "Cần đặt trước ít nhất " + MIN_LEAD_HOURS + " giờ";
     }
 
     if (time === selectedTime) {
@@ -233,7 +218,7 @@ function renderSlots() {
 function isFreeSlot(dateKey, time) {
   const index = getTimeSlots(bookingDoctor).indexOf(time);   
   return index !== -1 && isSlotBooked(bookingDoctor, dateKey, index) === false &&
-    isServerBooked(dateKey, time) === false;
+    isServerBooked(dateKey, time) === false && isTooSoon(dateKey, time) === false;
 }
 
 // AI prompt: "Tạo database lưu thông tin đặt lịch khám" – khung giờ đã có người đặt thật
@@ -335,8 +320,13 @@ function validateBooking() {
   if (selectedDate === null || selectedTime === null) {
     showError(null, "time-error", "Vui lòng chọn ngày và khung giờ khám");
     markError(dateOptions);
-  } else {
-    clearTodayNote();           // ngày giờ đã hợp lệ -> không để lại dòng nhắc của ô Hôm nay
+  } else if (isTooSoon(selectedDate, selectedTime)) {
+    // Mở trang lâu rồi mới bấm: giờ đã chọn nay còn dưới 3 giờ -> bỏ chọn, phải chọn giờ khác
+    selectedTime = null;
+    renderSlots();
+    updateSummary();
+    showError(null, "time-error", "Lịch khám cần đặt trước ít nhất " + MIN_LEAD_HOURS + " giờ. Vui lòng chọn giờ khác");
+    markError(dateOptions);
   }
 
   if (patientName.value.trim().length < 2) {
@@ -590,7 +580,7 @@ function initBookingPage(doctor) {
   loadServerSlots();
 
   // Trang để mở qua đêm: sang ngày mới thì vẽ lại dải ngày để ô Hôm nay chuyển sang ngày mới.
-  // Ngày giờ đang chọn nếu vẫn còn đặt được thì giữ nguyên, nếu đã thành "hôm nay" thì bỏ chọn
+  // Ngày giờ đang chọn nếu vẫn còn đặt được thì giữ nguyên, nếu không thì bỏ chọn
   onDayChange(function () {
     const keptDate = selectedDate;
     const keptTime = selectedTime;
