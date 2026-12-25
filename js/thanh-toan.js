@@ -69,7 +69,6 @@ const payDetail = document.getElementById("pay-detail");
 const promoInput = document.getElementById("promo-input");
 const promoButton = document.getElementById("promo-button");
 const promoMessage = document.getElementById("promo-message");
-const promoHint = document.getElementById("promo-hint");
 const agreeCheckbox = document.getElementById("agree-checkbox");
 const agreeError = document.getElementById("agree-error");
 const confirmButton = document.getElementById("confirm-button");
@@ -233,15 +232,12 @@ promoButton.addEventListener("click", function () {
   const code = promoInput.value.trim().toUpperCase();
   const subtotal = pendingBooking.servicePrice + pendingBooking.travelFee;
 
-  // Chưa gõ mã mà bấm "Áp dụng" (theo Figma "Payment – Chưa nhập mã giảm giá"):
-  // dòng báo lỗi kèm luôn mã dùng thử nên tạm ẩn dòng gợi ý bên dưới cho khỏi lặp
+  // Chưa gõ mã mà bấm "Áp dụng" (theo Figma "Payment – Chưa nhập mã giảm giá")
   if (code === "") {
-    showPromoMessage("Vui lòng nhập mã giảm giá trước khi bấm Áp dụng. Mã dùng thử: HOMECARE10, GIAM50K.", false);
-    promoHint.hidden = true;
+    showPromoMessage("Vui lòng nhập mã giảm giá trước khi bấm Áp dụng.", false);
     promoInput.focus();
     return;
   }
-  promoHint.hidden = false;
 
   if (code === "HOMECARE10") {
     appliedPromo = code;
