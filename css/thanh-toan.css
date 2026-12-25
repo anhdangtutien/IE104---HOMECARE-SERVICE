@@ -177,16 +177,12 @@
 }
 
 .promo-message.ok {
+  font-size: 18px;             /* báo áp dụng mã thành công: chữ to cho dễ thấy */
   color: var(--primary);
 }
 
 .promo-message.fail {
   color: var(--error);
-}
-
-.promo-hint {
-  font-size: 13px;
-  color: var(--text-light);
 }
 
 .discount {
