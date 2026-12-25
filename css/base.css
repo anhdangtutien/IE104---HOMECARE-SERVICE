@@ -63,6 +63,13 @@
 
 html {
   scroll-behavior: smooth;     /* cuộn trang mượt khi bấm link dạng #... */
+  caret-color: transparent;    /* bấm vào khoảng trống không hiện con trỏ nhấp nháy (khi trình duyệt bật F7) */
+}
+
+/* Ô nhập liệu vẫn cần con trỏ nhấp nháy để biết đang gõ ở đâu */
+input,
+textarea {
+  caret-color: auto;
 }
 
 body {
