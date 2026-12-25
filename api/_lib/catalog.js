@@ -169,6 +169,10 @@ function calculateMoney(service, promoCode, paymentMethod) {
   if (promoCode === "HOMECARE10") {
     discount = Math.min(Math.round(servicePrice * 0.1), 50000);
     appliedPromo = promoCode;
+  } else if (promoCode === "THAYLUANDEPTRAI") {
+    // Giảm đúng 10% phí dịch vụ, không giới hạn số tiền giảm
+    discount = Math.round(servicePrice * 0.1);
+    appliedPromo = promoCode;
   } else if (promoCode === "GIAM50K" && servicePrice + travelFee >= 300000) {
     discount = 50000;
     appliedPromo = promoCode;
