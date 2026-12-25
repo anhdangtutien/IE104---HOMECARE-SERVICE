@@ -60,7 +60,7 @@ Website được chỉnh lại để khớp với file Figma **HomeCare** (trang
 | Gói dịch vụ của bác sĩ | 4 gói theo thứ tự: **Khám bệnh tại nhà**, **Tư vấn online** (150.000đ), **Khám tại trung tâm HomeCare** (200.000đ), **Kê thuốc theo đơn** (100.000đ). Chỉ gói đến nhà mới cần địa chỉ và tính phí di chuyển. Tư vấn online và kê thuốc không nhận tiền mặt (máy chủ cũng kiểm tra) |
 | Đặt khám theo bác sĩ | Nút **Bộ lọc** mở bảng lọc nổi (Chuyên khoa, Sắp xếp theo, *Bỏ chọn tất cả*, *Áp dụng*); không có kết quả thì hiện **"Xóa bộ lọc"** |
 | Hồ sơ bác sĩ | Hiện "4.9 (128 lượt khám)"; nút phụ **"Tư vấn online"** sang trang đặt lịch với gói online chọn sẵn |
-| Thanh toán | Lịch không đến nhà hiện dòng **"Hình thức"** thay cho "Địa điểm"; bấm *Áp dụng* khi chưa nhập mã thì báo kèm mã dùng thử |
+| Thanh toán | Lịch không đến nhà hiện dòng **"Hình thức"** thay cho "Địa điểm"; bấm *Áp dụng* khi chưa nhập mã thì báo lỗi nhắc nhập mã |
 | Hồ sơ khách hàng | Tài khoản mới hiện **"Bạn chưa có lịch hẹn nào"** (lịch hẹn lưu riêng theo từng tài khoản; tài khoản dùng thử `0912345678` có 3 lịch mẫu); khung **thông báo** sau khi lưu; khung **Cài đặt tài khoản** (ảnh đại diện, đổi mật khẩu, thông báo, bảo mật đăng nhập, xóa tài khoản) |
 | Bác sĩ | **Khu làm việc riêng**: đăng nhập xong vào thẳng *Lịch hẹn bệnh nhân*; header chỉ còn *Lịch hẹn bệnh nhân / Lịch làm việc / Hồ sơ hành nghề*, footer có cột *Khu làm việc*; mở trang dành cho khách hàng thì tự quay về khu làm việc (không đặt lịch, không đăng ký làm bác sĩ lần nữa). Thẻ lịch hẹn có dòng **"Đặt hộ bởi tài khoản ..."**; xác nhận / từ chối có popup và khung thông báo; mục **"Hồ sơ của tôi"** mở trang hồ sơ công khai ở **chế độ xem trước** |
 
@@ -219,7 +219,7 @@ flowchart LR
 | `POST /api/auth?action=change-password` | Đổi mật khẩu ở trang Cài đặt tài khoản (phải đăng nhập; tài khoản đã có mật khẩu thì phải nhập đúng mật khẩu hiện tại) |
 | `GET /api/auth` · `POST /api/auth?action=logout` | Người đang đăng nhập + cấu hình máy chủ · Đăng xuất |
 | `GET /api/bookings` | Lịch hẹn của tôi (bác sĩ: lịch bệnh nhân đặt với **chính mình**). `?code=` xem 1 lịch; `?doctorId=&slots=1` các khung giờ đã có người đặt. Lịch chờ xác nhận đã quá ngày khám tự chuyển *Đã hủy* |
-| `POST /api/bookings` | Tạo lịch hẹn – **bắt buộc đăng nhập**; máy chủ tự tính tiền theo giá hiện tại của bác sĩ và từ chối ngày nghỉ / giờ ngoài ca làm |
+| `POST /api/bookings` | Tạo lịch hẹn – **bắt buộc đăng nhập**; máy chủ tự tính tiền theo giá hiện tại của bác sĩ và từ chối ngày nghỉ / giờ ngoài ca làm / giờ còn dưới 3 giờ nữa là tới |
 | `PATCH /api/bookings` | Hủy / xác nhận / hoàn thành lịch hẹn (kiểm tra quyền theo vai trò) |
 | `POST /api/payment` | Tạo link thanh toán VNPay cho 1 lịch hẹn |
 | `GET /api/vnpay-return`, `GET /api/vnpay-ipn` | VNPay báo kết quả; máy chủ kiểm tra chữ ký và số tiền rồi cập nhật lịch hẹn |
