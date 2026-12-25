@@ -228,6 +228,11 @@
   margin: -8px 0 16px;
 }
 
+#lich-lam-viec .note a {
+  color: var(--primary);
+  white-space: nowrap;
+}
+
 
 /* =============== 4. BẢNG GIÁ =============== */
 .table-wrap {

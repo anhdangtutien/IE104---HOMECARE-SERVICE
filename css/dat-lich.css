@@ -107,8 +107,7 @@
   gap: 10px;
 }
 
-.date-option,
-.date-today {
+.date-option {
   padding: 10px 4px;
   border: 2px solid var(--border);
   border-radius: var(--radius);
@@ -119,20 +118,13 @@
   transition: border-color 0.2s;
 }
 
-.date-option strong,
-.date-today strong {
+.date-option strong {
   display: block;
   font-size: 18px;
   color: var(--text);
 }
 
-/* Ô HÔM NAY: trông như các ô ngày khác, chỉ có chữ "Hôm nay" màu xanh để biết hôm nay là ngày nào
-   (không tô nền, để khỏi lẫn với ô ngày đang chọn). Chỉ để xem, không chọn được vì lịch khám
-   phải đặt trước ít nhất 1 ngày (js/dat-lich.js hiện dòng nhắc khi bấm vào) */
-.date-today {
-  cursor: default;
-}
-
+/* Ô HÔM NAY: trông như các ô ngày khác, chỉ có chữ "Hôm nay" màu xanh để biết hôm nay là ngày nào */
 .date-today-label {
   color: var(--primary);
 }
@@ -147,7 +139,8 @@
   color: var(--white);
 }
 
-.date-option.active strong {
+.date-option.active strong,
+.date-option.active .date-today-label {
   color: var(--white);
 }
 
@@ -198,6 +191,18 @@
   grid-column: 1 / -1;
   font-size: 14px;
   color: var(--text-light);
+}
+
+/* Dòng nhắc hạn đặt trước 3 giờ + hotline, nằm trên dải ngày */
+.lead-note {
+  margin-bottom: 14px;
+  font-size: 14px;
+  color: var(--text-light);
+}
+
+.lead-note a {
+  color: var(--primary);
+  white-space: nowrap;
 }
 
 /* Dòng giải thích dưới các khung giờ (theo Figma) */
@@ -305,8 +310,7 @@
     padding: 4px;
   }
 
-  .date-option,
-  .date-today {
+  .date-option {
     padding: 10px 1px;
     font-size: 12px;
   }
