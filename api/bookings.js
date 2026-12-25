@@ -22,6 +22,9 @@ const auth = require("./_lib/auth");
 
 const ACTIVE_STATUSES = ["cho-xac-nhan", "sap-toi"];
 
+// Lịch khám phải đặt trước ít nhất bao nhiêu giờ (giống MIN_LEAD_HOURS trong js/du-lieu.js)
+const MIN_LEAD_HOURS = 3;
+
 const PAYMENT_STATUS_NAMES = {
   "chua-thanh-toan": "Chưa thanh toán",
   "cho-thanh-toan": "Đang chờ thanh toán",
@@ -198,9 +201,9 @@ async function handlePost(req, res) {
     throw new HttpError(400, "Gói dịch vụ không hợp lệ");
   }
 
-  // Ngày: từ ngày mai đến 7 ngày tới (giống trang đặt lịch). Giờ: dạng HH:mm
+  // Ngày: từ hôm nay đến 7 ngày tới (giống trang đặt lịch). Giờ: dạng HH:mm
   const date = cleanText(body.date, 10);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date) === false || date < vnDateKey(1) || date > vnDateKey(7)) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date) === false || date < vnDateKey(0) || date > vnDateKey(7)) {
     throw new HttpError(400, "Ngày khám phải nằm trong 7 ngày tới");
   }
   const time = cleanText(body.time, 5);
@@ -214,6 +217,10 @@ async function handlePost(req, res) {
   }
   if (catalog.getTimeSlots(doctor).includes(time) === false) {
     throw new HttpError(400, "Khung giờ " + time + " nằm ngoài ca làm việc của " + doctor.name + ". Vui lòng quay lại chọn giờ khác.");
+  }
+  // Giờ khám (giờ Việt Nam, +07:00) phải còn cách hiện tại ít nhất 3 giờ
+  if (Date.parse(date + "T" + time + ":00+07:00") - Date.now() < MIN_LEAD_HOURS * 60 * 60 * 1000) {
+    throw new HttpError(400, "Lịch khám cần đặt trước ít nhất " + MIN_LEAD_HOURS + " giờ. Vui lòng quay lại chọn giờ khác.");
   }
 
   const patientName = cleanText(body.patientName, 100);
