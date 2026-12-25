@@ -223,22 +223,9 @@ function fillSchedule(doctor) {
   const slots = getTimeSlots(doctor);
 
   // Cột HÔM NAY đứng đầu, ô ngày được tô đậm để biết hôm nay là ngày nào (tính theo ngày giờ của máy,
-  // nên sang ngày mới thì ô tô đậm tự chuyển theo). Cột này không có khung giờ để bấm
-  // vì lịch khám phải đặt trước ít nhất 1 ngày
-  const today = addDays(0);
-  const todayText = String(today.getDate()).padStart(2, "0") + "/" + String(today.getMonth() + 1).padStart(2, "0");
-  let todaySlot = `<span class="slot off">Nghỉ</span>`;
-  if (isWorkingDay(doctor, today)) {
-    todaySlot = `<span class="slot off" title="Lịch khám cần đặt trước ít nhất 1 ngày">Đặt trước 1&nbsp;ngày</span>`;
-  }
-
-  let html = `
-      <div class="schedule-day today">
-        <div class="schedule-day-head" aria-current="date">
-          <strong>Hôm nay</strong>${todayText}
-        </div>
-        ${todaySlot}
-      </div>`;
+  // nên sang ngày mới thì ô tô đậm tự chuyển theo)
+  const todayKey = toDateKey(new Date());
+  let html = "";
 
   for (const date of getNextDays()) {
     const dateKey = toDateKey(date);
@@ -248,11 +235,15 @@ function fillSchedule(doctor) {
 
     if (isWorkingDay(doctor, date) === false) {
       slotsHTML = `<span class="slot off">Nghỉ</span>`;
+    } else if (isDayTooLate(doctor, dateKey)) {
+      slotsHTML = `<span class="slot off" title="Lịch khám cần đặt trước ít nhất ${MIN_LEAD_HOURS} giờ">Hết giờ đặt</span>`;
     } else {
       // forEach cho biết cả giá trị (time) lẫn vị trí (index) của phần tử
       slots.forEach(function (time, index) {
         if (isSlotBooked(doctor, dateKey, index) || isRealBooked(dateKey, time)) {
           slotsHTML += `<span class="slot full" title="Đã có người đặt">${time}</span>`;
+        } else if (isTooSoon(dateKey, time)) {
+          slotsHTML += `<span class="slot full" title="Cần đặt trước ít nhất ${MIN_LEAD_HOURS} giờ">${time}</span>`;
         } else if (isDoctorUser) {
           slotsHTML += `<span class="slot" title="Còn trống">${time}</span>`;
         } else {
@@ -262,9 +253,9 @@ function fillSchedule(doctor) {
     }
 
     html += `
-      <div class="schedule-day">
-        <div class="schedule-day-head">
-          <strong>${WEEKDAY_NAMES[date.getDay()]}</strong>${dayMonth}
+      <div class="schedule-day${dateKey === todayKey ? " today" : ""}">
+        <div class="schedule-day-head"${dateKey === todayKey ? ` aria-current="date"` : ""}>
+          <strong>${dateKey === todayKey ? "Hôm nay" : WEEKDAY_NAMES[date.getDay()]}</strong>${dayMonth}
         </div>
         ${slotsHTML}
       </div>`;
